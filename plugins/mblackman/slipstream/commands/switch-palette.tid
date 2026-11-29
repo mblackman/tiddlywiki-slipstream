@@ -1,0 +1,10 @@
+title: $:/plugins/mblackman/slipstream/commands/switch-palette
+tags: $:/tags/Slipstream/Command
+caption: Switch Palette (Light / Dark)
+description: Toggle between Slipstream Light and Slipstream Dark color palettes
+category: Appearance
+icon: $:/core/images/palette
+type: text/vnd.tiddlywiki
+
+\whitespace trim
+<$action-setfield $tiddler="$:/palette" text={{{ [{$:/palette}match[$:/plugins/mblackman/slipstream/palettes/SlipstreamDark]then[$:/plugins/mblackman/slipstream/palettes/SlipstreamLight]else[$:/plugins/mblackman/slipstream/palettes/SlipstreamDark]] }}}/>

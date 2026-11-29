@@ -1,0 +1,10 @@
+title: $:/plugins/mblackman/slipstream/commands/new-note
+tags: $:/tags/Slipstream/Command
+caption: New Note
+description: Create a new empty note
+category: Note
+icon: $:/core/images/new-button
+type: text/vnd.tiddlywiki
+
+\whitespace trim
+<$action-sendmessage $message="tm-new-tiddler"/>

@@ -1,0 +1,11 @@
+title: $:/plugins/mblackman/slipstream/commands/toggle-left-sidebar
+tags: $:/tags/Slipstream/Command
+caption: Toggle Left Sidebar
+description: Show or hide the left navigation rail
+category: Workspace
+shortcut: Cmd/Ctrl+\
+icon: $:/core/images/chevron-left
+type: text/vnd.tiddlywiki
+
+\whitespace trim
+<$action-setfield $tiddler="$:/state/slipstream/left-panel" text={{{ [{$:/state/slipstream/left-panel}match[no]then[yes]else[no]] }}} $timestamp="no"/>

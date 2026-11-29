@@ -1,0 +1,11 @@
+title: $:/plugins/mblackman/slipstream/commands/open-shortcuts
+tags: $:/tags/Slipstream/Command
+caption: Open Keyboard Shortcuts
+description: View all Slipstream keyboard shortcuts and hotkeys
+category: Navigation
+shortcut: ?
+icon: $:/core/images/help
+type: text/vnd.tiddlywiki
+
+\whitespace trim
+<$action-setfield $tiddler="$:/state/slipstream/shortcut-modal" text="open" $timestamp="no"/>

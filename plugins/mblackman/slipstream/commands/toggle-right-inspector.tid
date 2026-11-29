@@ -1,0 +1,11 @@
+title: $:/plugins/mblackman/slipstream/commands/toggle-right-inspector
+tags: $:/tags/Slipstream/Command
+caption: Toggle Right Inspector
+description: Show or hide the context inspector panel (backlinks, outline, fields)
+category: Workspace
+shortcut: Cmd/Ctrl+Shift+\
+icon: $:/core/images/chevron-right
+type: text/vnd.tiddlywiki
+
+\whitespace trim
+<$action-setfield $tiddler="$:/state/slipstream/right-panel" text={{{ [{$:/state/slipstream/right-panel}match[no]then[yes]else[no]] }}} $timestamp="no"/>

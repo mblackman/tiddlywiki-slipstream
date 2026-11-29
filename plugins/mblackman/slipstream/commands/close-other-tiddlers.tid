@@ -1,0 +1,11 @@
+title: $:/plugins/mblackman/slipstream/commands/close-other-tiddlers
+tags: $:/tags/Slipstream/Command
+caption: Close Other Notes
+description: Close all open notes in the story river except the active note
+category: Navigation
+condition: [!is[blank]]
+icon: $:/core/images/close-others-button
+type: text/vnd.tiddlywiki
+
+\whitespace trim
+<$action-sendmessage $message="tm-close-other-tiddlers" $param=<<activeTid>>/>

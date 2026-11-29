@@ -1,0 +1,11 @@
+title: $:/plugins/mblackman/slipstream/commands/toggle-zen-mode
+tags: $:/tags/Slipstream/Command
+caption: Toggle Zen Mode
+description: Hide all workspace chrome for distraction-free focus reading and writing
+category: Workspace
+shortcut: Alt+Shift+F
+icon: $:/core/images/full-screen-button
+type: text/vnd.tiddlywiki
+
+\whitespace trim
+<$action-setfield $tiddler="$:/state/slipstream/zen-mode" text={{{ [{$:/state/slipstream/zen-mode}match[yes]then[no]else[yes]] }}} $timestamp="no"/>

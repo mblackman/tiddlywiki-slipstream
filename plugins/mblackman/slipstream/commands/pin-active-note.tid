@@ -1,0 +1,17 @@
+title: $:/plugins/mblackman/slipstream/commands/pin-active-note
+tags: $:/tags/Slipstream/Command
+caption: Pin / Unpin Active Note
+description: Add or remove the active note from Pinned Shortcuts in the left navigation rail
+category: Note
+condition: [!is[blank]!has[draft.of]]
+icon: $:/core/images/star-filled
+type: text/vnd.tiddlywiki
+
+\whitespace trim
+<%if [<activeTid>tag[$:/tags/Pinned]] %>
+	<$action-listops $tiddler=<<activeTid>> $tags="-[[$:/tags/Pinned]]"/>
+	<$action-listops $tiddler="$:/tags/Pinned" $field="list" $subfilter="-[<activeTid>]"/>
+<%else%>
+	<$action-listops $tiddler=<<activeTid>> $tags="[[$:/tags/Pinned]]"/>
+	<$action-listops $tiddler="$:/tags/Pinned" $field="list" $subfilter="[<activeTid>]"/>
+<%endif%>

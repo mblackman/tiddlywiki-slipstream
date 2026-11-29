@@ -2,11 +2,36 @@ title: $:/plugins/mblackman/slipstream/ui/RightInspector
 type: text/vnd.tiddlywiki
 
 \whitespace trim
+\procedure re-heading-wiki() ^!{1,6}\s+
+\procedure re-heading-md() ^#{1,6}\s+
+\procedure re-strip-wiki() ^!{1,6}\s*
+\procedure re-strip-md() ^#{1,6}\s*
+\procedure max-snippet-source() ^([\s\S]{1,32000})[\s\S]*$
+\procedure clean-snippet-prefix() ^[!#\*\>]+\s*
+\procedure snippet-strip-tags() <[^>]+>
+\procedure snippet-unwrap-pretty-link() \[\[([^|\]]+)\|[^\]]+\]\]
+\procedure snippet-unwrap-link() \[\[([^\]]+)\]\]
+\procedure snippet-collapse-ws() \s{2,}
+\procedure max-backlink-snippet-len() ^(.{130}).*$
+\procedure wikilink-open() [[
+\procedure wikilink-close() ]]
+
 \function .active-tiddler() [list[$:/StoryList]match{$:/HistoryList!!current-tiddler}] ~[list[$:/StoryList]first[]]
+\function .is-markdown(tid) [<tid>field:type[text/markdown]then[yes]] ~[<tid>field:type[text/x-markdown]then[yes]] ~[[no]]
+\function .outline-headings(tid) [.is-markdown<tid>match[yes]] :then[<tid>get[text]splitregexp[\n]trim[]regexp<re-heading-md>] :else[<tid>get[text]splitregexp[\n]trim[]regexp<re-heading-wiki>]
 \function .backlinks-count() [.active-tiddler[]backlinks[]!is[system]count[]]
-\function .outline-count() [.active-tiddler[]get[text]splitregexp[\n]trim[]regexp[^!+\s+]count[]]
+\function .outline-count() [.active-tiddler[]] :map[.outline-headings<currentTiddler>count[]] ~[[0]]
 \function .fields-count() [.active-tiddler[]fields[]!match[text]!match[title]!match[created]!match[modified]!match[bag]!match[revision]count[]]
-\function .tab-count(tab) [<tab>match[Backlinks]then<.backlinks-count>] ~[<tab>match[Outline]then<.outline-count>] ~[<tab>match[Fields]then<.fields-count>] ~[[0]]
+\function .custom-tab-count(tab) [<tab>has[ss-count-filter]then<tab>] :map[.active-tiddler[]subfilter{!!ss-count-filter}]
+\function .tab-count(tab) [<tab>match[Backlinks]then<.backlinks-count>] ~[<tab>match[Outline]then<.outline-count>] ~[<tab>match[Fields]then<.fields-count>] ~[.custom-tab-count<tab>] ~[[0]]
+\function .tab-cond-pass(tab, tid) [<tab>has[condition]then<tab>] :map[<tid>subfilter{!!condition}limit[1]] +[!is[blank]]
+\function .tab-visible(tab, tid) [<tab>!has[condition]then[yes]] ~[.tab-cond-pass<tab>,<tid>]
+\function .visible-custom-tabs(tid) [all[shadows+tiddlers]tag[$:/tags/Slipstream/InspectorTab]!has[draft.of]] [all[shadows+tiddlers]tag[$:/tags/ModernNotebook/InspectorTab]!has[draft.of]] +[unique[]] :filter[.tab-visible<currentTiddler>,<tid>]
+
+\function .backlink-snippet(sourceTid, targetTid)
+[<sourceTid>!field:plugin-type[plugin]!field:type[text/css]get[text]search-replace:g:regexp<max-snippet-source>,[$1]splitregexp[\n]limit[400]trim[]!is[blank]search:title<targetTid>first[]]
+:map[search-replace:g:regexp<clean-snippet-prefix>,[]search-replace:g:regexp<snippet-strip-tags>,[ ]search-replace:g:regexp<snippet-unwrap-pretty-link>,[$1]search-replace:g:regexp<snippet-unwrap-link>,[$1]search-replace:g[''],[]search-replace:g[//],[]search-replace:g[`],[]search-replace:g:regexp<snippet-collapse-ws>,[ ]trim[]search-replace:g:regexp<max-backlink-snippet-len>,[$1...]]
+\end
 
 \procedure add-field-actions()
 <$let newName={{{ [{$:/temp/slipstream/new-field-name}trim[]] }}} newValue={{{ [{$:/temp/slipstream/new-field-value}trim[]] }}}>
@@ -18,7 +43,20 @@ type: text/vnd.tiddlywiki
 </$let>
 \end
 
-<$let activeTiddler=<<.active-tiddler>>>
+<$let
+	activeTiddler=<<.active-tiddler>>
+	rawActiveTab={{{ [{$:/state/slipstream/inspector-tab}!is[blank]else[Backlinks]] }}}
+	tabLabelPrefix=<<qualify "mn-inspector-tab">>
+	panelPrefix=<<qualify "mn-inspector-panel">>
+	qualifiedDatalist=<<qualify "mn-existing-fields-list">>
+>
+<$let
+	activeTab={{{ [<rawActiveTab>match[Backlinks]] ~[<rawActiveTab>match[Outline]] ~[<rawActiveTab>match[Fields]] ~[.visible-custom-tabs<activeTiddler>match<rawActiveTab>] ~[[Backlinks]] }}}
+	datalistId={{{ [<qualifiedDatalist>!match[mn-existing-fields-list-0]else[mn-existing-fields-list]] }}}
+>
+<$let
+	activeTabSlug={{{ [<activeTab>slugify[]] }}}
+>
 	<%if [<activeTiddler>!is[blank]] %>
 		<$tiddler tiddler=<<activeTiddler>>>
 			<section class="mn-nav-section">
@@ -32,20 +70,22 @@ type: text/vnd.tiddlywiki
 
 				<!-- Generic Inspector Mode Tabs -->
 				<div class="mn-segmented-tabs" role="tablist" aria-label="Note context inspector tabs">
-					<$list filter="Backlinks Outline Fields [all[shadows+tiddlers]tag[$:/tags/Slipstream/InspectorTab]!has[draft.of]] [all[shadows+tiddlers]tag[$:/tags/ModernNotebook/InspectorTab]!has[draft.of]] +[unique[]]" variable="tabItem">
+					<$list filter="Backlinks Outline Fields [.visible-custom-tabs<activeTiddler>]" variable="tabItem">
 						<$let
-							isActive={{{ [{$:/state/slipstream/inspector-tab}!is[blank]else[Backlinks]match<tabItem>then[yes]else[no]] }}}
+							isActive={{{ [<activeTab>match<tabItem>then[yes]else[no]] }}}
 							itemCount={{{ [.tab-count<tabItem>] }}}
+							tabSlug={{{ [<tabItem>slugify[]] }}}
 						>
 							<$button
 								set="$:/state/slipstream/inspector-tab"
 								setTo=<<tabItem>>
 								role="tab"
 								aria-selected={{{ [<isActive>match[yes]then[true]else[false]] }}}
+								aria-controls={{{ [<panelPrefix>addsuffix[-]addsuffix<tabSlug>] }}}
 								selectedClass="mn-pill-active"
 								class={{{ [[mn-pill-btn]] [<isActive>match[yes]then[mn-pill-active]] +[join[ ]] }}}
 							>
-								<span><$view tiddler=<<tabItem>> field="caption"><$text text=<<tabItem>>/></$view></span>
+								<span id={{{ [<tabLabelPrefix>addsuffix[-]addsuffix<tabSlug>] }}}><$view tiddler=<<tabItem>> field="caption"><$text text=<<tabItem>>/></$view></span>
 								<%if [<itemCount>compare:number:gt[0]] %>
 									<span class="mn-inspector-tab-count"><$text text=<<itemCount>>/></span>
 								<%endif%>
@@ -54,25 +94,92 @@ type: text/vnd.tiddlywiki
 					</$list>
 				</div>
 
-				<!-- Tab 1: Backlinks & Transclusions -->
-				<%if [{$:/state/slipstream/inspector-tab}!is[blank]else[Backlinks]match[Backlinks]] %>
+				<div
+					id={{{ [<panelPrefix>addsuffix[-]addsuffix<activeTabSlug>] }}}
+					class="mn-inspector-tabpanel"
+					role="tabpanel"
+					aria-labelledby={{{ [<tabLabelPrefix>addsuffix[-]addsuffix<activeTabSlug>] }}}
+				>
+				<!-- Tab 1: Backlinks with Context Snippets & Lazy Unlinked Mentions -->
+				<%if [<activeTab>match[Backlinks]] %>
 					<h4 class="mn-nav-heading">Linked From (<$count filter="[<activeTiddler>backlinks[]!is[system]]"/>)</h4>
-					<$list filter="[<activeTiddler>backlinks[]!is[system]sort[title]]" emptyMessage="<p class='mn-prop-label'>No incoming links yet.</p>">
-						<div class="mn-nav-item">
-							<$link to=<<currentTiddler>>/>
-						</div>
+					<$list filter="[<activeTiddler>backlinks[]!is[system]sort[title]]" variable="backlinkTid" emptyMessage="<p class='mn-prop-label'>No incoming links yet.</p>">
+						<$let snippet={{{ [.backlink-snippet<backlinkTid>,<activeTiddler>] }}}>
+							<div class="mn-backlink-card">
+								<div class="mn-backlink-card-header">
+									<$link to=<<backlinkTid>> class="mn-backlink-title">
+										<$view tiddler=<<backlinkTid>> field="caption"><$text text=<<backlinkTid>>/></$view>
+									</$link>
+									<%if [<backlinkTid>has[modified]] %>
+										<span class="mn-prop-label mn-backlink-date"><$view tiddler=<<backlinkTid>> field="modified" format="relativedate"/></span>
+									<%endif%>
+								</div>
+								<%if [<snippet>!is[blank]] %>
+									<div class="mn-backlink-snippet"><$text text=<<snippet>>/></div>
+								<%endif%>
+							</div>
+						</$let>
 					</$list>
+
+					<%if [<activeTiddler>minlength[3]] %>
+						<div class="mn-unlinked-section">
+							<$button
+								set="$:/state/slipstream/show-unlinked"
+								setTo={{{ [{$:/state/slipstream/show-unlinked}match[yes]then[no]else[yes]] }}}
+								class="tc-btn-invisible mn-unlinked-toggle"
+								aria-expanded={{{ [{$:/state/slipstream/show-unlinked}match[yes]then[true]else[false]] }}}
+							>
+								<span class="mn-nav-heading mn-unlinked-heading">Unlinked Mentions</span>
+								<span class="mn-prop-label"><%if [{$:/state/slipstream/show-unlinked}match[yes]] %>Hide<%else%>Show<%endif%></span>
+							</$button>
+							<%if [{$:/state/slipstream/show-unlinked}match[yes]] %>
+								<$list
+									filter="[all[tiddlers]!is[system]!has[draft.of]!match<activeTiddler>!tag[$:/tags/HideFromBacklinks]] -[<activeTiddler>backlinks[]] +[search:text:literal<activeTiddler>!sort[modified]limit[15]]"
+									variable="mentionTid"
+									emptyMessage="<p class='mn-prop-label'>No unlinked mentions found.</p>"
+								>
+									<$let
+										mentionSnippet={{{ [.backlink-snippet<mentionTid>,<activeTiddler>] }}}
+										linkedReplacement={{{ [<activeTiddler>addprefix<wikilink-open>addsuffix<wikilink-close>] }}}
+									>
+										<div class="mn-unlinked-row">
+											<div class="mn-unlinked-row-header">
+												<$link to=<<mentionTid>> class="mn-backlink-title">
+													<$view tiddler=<<mentionTid>> field="caption"><$text text=<<mentionTid>>/></$view>
+												</$link>
+												<$button
+													class="mn-pill-btn mn-unlinked-link-btn"
+													tooltip="Convert first mention to a wikilink"
+													aria-label={{{ [[Link mention in ]addsuffix<mentionTid>] }}}
+												>
+													<$action-setfield
+														$tiddler=<<mentionTid>>
+														text={{{ [<mentionTid>get[text]search-replace:first<activeTiddler>,<linkedReplacement>] }}}
+													/>
+													<$transclude $variable="ss-icon-plus" size="12"/><span>Link</span>
+												</$button>
+											</div>
+											<%if [<mentionSnippet>!is[blank]] %>
+												<div class="mn-backlink-snippet"><$text text=<<mentionSnippet>>/></div>
+											<%endif%>
+										</div>
+									</$let>
+								</$list>
+							<%endif%>
+						</div>
+					<%endif%>
 				<%endif%>
 
-				<!-- Tab 2: Document Headings Outline -->
-				<%if [{$:/state/slipstream/inspector-tab}match[Outline]] %>
+				<!-- Tab 2: Document Headings Outline (Wikitext ! and Markdown #) -->
+				<%if [<activeTab>match[Outline]] %>
 					<h4 class="mn-nav-heading">Document Outline</h4>
 					<$let
-						minLevel={{{ [<activeTiddler>get[text]splitregexp[\n]trim[]regexp[^!+\s+]] :map[split[ ]first[]length[]] +[minall[]] ~[[1]] }}}
+						headingStripRe={{{ [.is-markdown<activeTiddler>match[yes]then<re-strip-md>else<re-strip-wiki>] }}}
+						minLevel={{{ [.outline-headings<activeTiddler>] :map[split[ ]first[]length[]] +[minall[]] ~[[1]] }}}
 					>
 						<div class="mn-outline-list">
 							<$list
-								filter="[<activeTiddler>get[text]splitregexp[\n]trim[]regexp[^!+\s+]]"
+								filter="[.outline-headings<activeTiddler>]"
 								variable="headingLine"
 								counter="headingCounter"
 								emptyMessage="<p class='mn-prop-label'>No headings in this note.</p>"
@@ -82,12 +189,13 @@ type: text/vnd.tiddlywiki
 									rawLevel={{{ [<marker>length[]] }}}
 									relDepth={{{ [<rawLevel>subtract<minLevel>add[1]max[1]min[4]] }}}
 									headingIdx={{{ [<headingCounter>subtract[1]] }}}
-									cleanText={{{ [<headingLine>search-replace:g:regexp[^!{1,6}\s*],[]search-replace:g[''],[]search-replace:g[//],[]search-replace:g[`],[]search-replace:g[~~],[]trim[]] }}}
-									occurrence={{{ [<activeTiddler>get[text]splitregexp[\n]trim[]regexp[^!+\s+]first<headingCounter>] :map[search-replace:g:regexp[^!{1,6}\s*],[]search-replace:g[''],[]search-replace:g[//],[]search-replace:g[`],[]search-replace:g[~~],[]trim[]] :filter[match<cleanText>] +[count[]subtract[1]] }}}
+									cleanText={{{ [<headingLine>search-replace:g:regexp<headingStripRe>,[]search-replace:g[''],[]search-replace:g[//],[]search-replace:g[`],[]search-replace:g[~~],[]trim[]] }}}
+									occurrence={{{ [.outline-headings<activeTiddler>first<headingCounter>] :map[search-replace:g:regexp<headingStripRe>,[]search-replace:g[''],[]search-replace:g[//],[]search-replace:g[`],[]search-replace:g[~~],[]trim[]] :filter[match<cleanText>] +[count[]subtract[1]] }}}
 								>
 									<$button
 										class={{{ [[mn-nav-item mn-outline-item tc-btn-invisible]] [[mn-outline-depth-]addsuffix<relDepth>] [[mn-outline-level-]addsuffix<rawLevel>] +[join[ ]] }}}
 										tooltip=<<cleanText>>
+										data-heading-idx=<<headingIdx>>
 									>
 										<$action-sendmessage
 											$message="tm-slipstream-scroll-heading"
@@ -107,7 +215,7 @@ type: text/vnd.tiddlywiki
 				<%endif%>
 
 				<!-- Tab 3: Inline Fields & Properties -->
-				<%if [{$:/state/slipstream/inspector-tab}match[Fields]] %>
+				<%if [<activeTab>match[Fields]] %>
 					<h4 class="mn-nav-heading">Tiddler Fields</h4>
 					
 					<div class="mn-fields-list">
@@ -125,10 +233,11 @@ type: text/vnd.tiddlywiki
 										aria-label=`Remove field ${fieldName}`
 									>
 										<$action-deletefield $tiddler=<<activeTiddler>> $field=<<fieldName>>/>
-										✕
+										<$transclude $variable="ss-icon-close" size="13"/>
 									</$button>
 								</div>
-								<div class="mn-field-value-wrapper">
+								<label class="mn-field-value-wrapper" aria-label=`Value for field ${fieldName}$`>
+									<span class="mn-sr-only">Value for field&#32;<$text text=<<fieldName>>/></span>
 									<$edit-text
 										tiddler=<<activeTiddler>>
 										field=<<fieldName>>
@@ -136,7 +245,7 @@ type: text/vnd.tiddlywiki
 										class="mn-search-input mn-field-value-input"
 										placeholder="Field value..."
 									/>
-								</div>
+								</label>
 							</div>
 						</$list>
 					</div>
@@ -146,17 +255,20 @@ type: text/vnd.tiddlywiki
 						<h5 class="mn-nav-heading">Add Field</h5>
 						<$keyboard key="Enter" actions=<<add-field-actions>>>
 							<div class="mn-field-add-form">
-								<div class="mn-field-add-inputs">
-									<$edit-text
-										tiddler="$:/temp/slipstream/new-field-name"
-										field="text"
-										tag="input"
-										type="text"
-										placeholder="Field name (e.g. status)..."
-										class="mn-search-input mn-field-input-name"
-										default=""
-									/>
-									<datalist id="mn-existing-fields-list">
+								<div class="mn-field-add-inputs" data-list-id=<<datalistId>>>
+									<label class="mn-field-input-label" aria-label="New field name">
+										<span class="mn-sr-only">New field name</span>
+										<$edit-text
+											tiddler="$:/temp/slipstream/new-field-name"
+											field="text"
+											tag="input"
+											type="text"
+											placeholder="Field name (e.g. status)..."
+											class="mn-search-input mn-field-input-name"
+											default=""
+										/>
+									</label>
+									<datalist id=<<datalistId>>>
 										<$list filter="[all[tiddlers]!is[system]fields[]!match[text]!match[title]!match[created]!match[modified]!match[tags]!match[bag]!match[revision]!match[type]!match[list]sort[title]]" variable="existingField">
 											<option value=<<existingField>>/>
 										</$list>
@@ -175,22 +287,25 @@ type: text/vnd.tiddlywiki
 											</$list>
 										</div>
 									</$list>
-									<$edit-text
-										tiddler="$:/temp/slipstream/new-field-value"
-										field="text"
-										tag="input"
-										type="text"
-										placeholder="Value (optional)..."
-										class="mn-search-input mn-field-input-value"
-										default=""
-									/>
+									<label class="mn-field-input-label" aria-label="New field value">
+										<span class="mn-sr-only">New field value</span>
+										<$edit-text
+											tiddler="$:/temp/slipstream/new-field-value"
+											field="text"
+											tag="input"
+											type="text"
+											placeholder="Value (optional)..."
+											class="mn-search-input mn-field-input-value"
+											default=""
+										/>
+									</label>
 								</div>
 								<$button
 									actions=<<add-field-actions>>
 									class="mn-pill-btn mn-btn-primary mn-field-add-btn"
 									tooltip="Add field to note"
 								>
-									＋ Add Field
+									<$transclude $variable="ss-icon-plus" size="14"/><span>Add Field</span>
 								</$button>
 							</div>
 						</$keyboard>
@@ -198,11 +313,12 @@ type: text/vnd.tiddlywiki
 				<%endif%>
 
 				<!-- Extensible Custom Inspector Tabs ($:/tags/Slipstream/InspectorTab) -->
-				<$list filter="[all[shadows+tiddlers]tag[$:/tags/Slipstream/InspectorTab]!has[draft.of]] [all[shadows+tiddlers]tag[$:/tags/ModernNotebook/InspectorTab]!has[draft.of]] +[unique[]]" variable="customTab">
-					<%if [{$:/state/slipstream/inspector-tab}match<customTab>] %>
+				<$list filter="[.visible-custom-tabs<activeTiddler>]" variable="customTab">
+					<%if [<activeTab>match<customTab>] %>
 						<$transclude $tiddler=<<customTab>> mode="block"/>
 					<%endif%>
 				</$list>
+				</div>
 			</section>
 		</$tiddler>
 	<%else%>
@@ -211,4 +327,6 @@ type: text/vnd.tiddlywiki
 			<p class="mn-prop-label">Open a note to inspect its backlinks, outline, and fields.</p>
 		</section>
 	<%endif%>
+</$let>
+</$let>
 </$let>

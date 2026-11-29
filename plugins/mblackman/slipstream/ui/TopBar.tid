@@ -9,6 +9,15 @@ type: text/vnd.tiddlywiki
 \function .active-title() [.active-tiddler[]get[draft.title]] ~[.active-tiddler[]get[caption]] ~[.active-tiddler[]]
 
 \procedure clean-snippet-prefix() ^[#\*\>]+\s*
+\procedure snippet-skip-pragma() ^\\(procedure|function|widget|define|whitespace|import|rules|end)\b
+\procedure snippet-skip-fence() ^```
+\procedure snippet-skip-tag-line() ^</?\$?[a-zA-Z0-9._-]+(\s[^>]*)?/?>$
+\procedure snippet-strip-tags() <[^>]+>
+\procedure snippet-unwrap-pretty-link() \[\[([^|\]]+)\|[^\]]+\]\]
+\procedure snippet-unwrap-link() \[\[([^\]]+)\]\]
+\procedure snippet-strip-transclude() \{\{[^}]+\}\}
+\procedure snippet-strip-macro() <<[^>]+>>
+\procedure snippet-collapse-ws() \s{2,}
 \procedure max-snippet-source() ^([\s\S]{1,32000})[\s\S]*$
 \procedure max-snippet-len() ^(.{105}).*$
 \procedure f-all-titles() [all[tiddlers]!is[system]!has[draft.of]search:title,caption<q>sort[title]limit[8]]
@@ -19,6 +28,7 @@ type: text/vnd.tiddlywiki
 \procedure f-prefix-tag() [all[tiddlers]!is[system]!has[draft.of]search:tags<pArg>sort[title]limit[12]]
 \procedure f-prefix-field() [all[tiddlers]!is[system]!has[draft.of]has<fName>] :filter[<fVal>is[blank]then[yes]else<currentTiddler>get<fName>search:title<fVal>] +[sort[title]limit[12]]
 \procedure f-prefix-filter() [subfilter<pArg>!regexp[^Filter error:]limit[12]]
+\procedure f-prefix-command() [all[shadows+tiddlers]tag[$:/tags/Slipstream/Command]!has[draft.of]] :filter[.cmd-visible<currentTiddler>,<activeTid>] :filter[<pArg>is[blank]then[yes]else<currentTiddler>search:caption,description,category,title<pArg>] +[sort[caption]limit[15]]
 
 \procedure f-all-body() [all[tiddlers]!is[system]!has[draft.of]search:text,tags<q>!search:title,caption<q>!sort[modified]limit[6]]
 \procedure f-system-body() [all[shadows+tiddlers]is[system]!has[draft.of]!field:plugin-type[plugin]!field:plugin-type[theme]search:text,tags<q>!search:title<q>sort[title]limit[6]]
@@ -32,18 +42,29 @@ type: text/vnd.tiddlywiki
 \procedure f-count-prefix-tag() [all[tiddlers]!is[system]!has[draft.of]search:tags<pArg>]
 \procedure f-count-prefix-field() [all[tiddlers]!is[system]!has[draft.of]has<fName>] :filter[<fVal>is[blank]then[yes]else<currentTiddler>get<fName>search:title<fVal>]
 \procedure f-count-prefix-filter() [subfilter<pArg>!regexp[^Filter error:]]
+\procedure f-count-prefix-command() [all[shadows+tiddlers]tag[$:/tags/Slipstream/Command]!has[draft.of]] :filter[.cmd-visible<currentTiddler>,<activeTid>] :filter[<pArg>is[blank]then[yes]else<currentTiddler>search:caption,description,category,title<pArg>]
 
 \function .raw-query() [{$:/temp/volatile/slipstream/global-search}trim[]]
 \function .search-scope() [{$:/state/slipstream/search-scope}!is[blank]else[all]]
-\function .prefix-char() [.raw-query[]prefix[#]then[#]] ~[.raw-query[]prefix[@]then[@]] ~[.raw-query[]prefix[>]then[>]]
-\function .prefix-arg() [.raw-query[]removeprefix[#]trim[]] ~[.raw-query[]removeprefix[@]trim[]] ~[.raw-query[]removeprefix[>]trim[]]
+\function .prefix-char() [.raw-query[]prefix[#]then[#]] ~[.raw-query[]prefix[@]then[@]] ~[.raw-query[]prefix[>]then[>]] ~[.raw-query[]prefix[:]then[:]]
+\function .prefix-arg() [.raw-query[]removeprefix[#]trim[]] ~[.raw-query[]removeprefix[@]trim[]] ~[.raw-query[]removeprefix[>]trim[]] ~[.raw-query[]removeprefix[:]trim[]]
+\function .gt-mode() [.prefix-arg[]regexp[^\[]then[prefix-filter]else[prefix-command]]
 \function .field-name() [.prefix-arg[]split[:]first[]trim[]]
 \function .field-val() [.prefix-arg[]split[:]butfirst[]join[:]trim[]]
+
+\function .cmd-cond-pass(cmd, tid) [<cmd>has[condition]then<cmd>] :map[<tid>subfilter{!!condition}limit[1]] +[!is[blank]]
+\function .cmd-visible(cmd, tid) [<cmd>!has[condition]then[yes]] ~[.cmd-cond-pass<cmd>,<tid>]
+
+\function .breadcrumb-mode() [{$:/config/slipstream/breadcrumb-mode}match[trail]then[trail]else[hierarchy]]
+\function .parent-of(tid) [<tid>get[parent]!is[blank]!match<tid>is[tiddler]] ~[<tid>tags[]!is[system]!match[Wide]!match<tid>is[tiddler]first[]]
+\function .breadcrumb-ancestors(tid) [.parent-of<tid>] :map[.parent-of<currentTiddler>!match<tid>] [.parent-of<tid>] +[unique[]]
+\function .breadcrumb-trail(tid) [{$:/state/slipstream/nav-recent-trail}enlist-input[]!match<tid>is[tiddler]last[2]]
 
 \function .effective-mode()
 [.prefix-char[]match[#]then[prefix-tag]]
 ~[.prefix-char[]match[@]then[prefix-field]]
-~[.prefix-char[]match[>]then[prefix-filter]]
+~[.prefix-char[]match[>]then<.gt-mode>]
+~[.prefix-char[]match[:]then[prefix-command]]
 ~[.search-scope[]]
 \end
 
@@ -56,6 +77,7 @@ type: text/vnd.tiddlywiki
 ~[<mode>match[prefix-tag]then<f-prefix-tag>]
 ~[<mode>match[prefix-field]then<f-prefix-field>]
 ~[<mode>match[prefix-filter]then<f-prefix-filter>]
+~[<mode>match[prefix-command]then<f-prefix-command>]
 \end
 
 \function .secondary-filter-expr(mode)
@@ -73,11 +95,21 @@ type: text/vnd.tiddlywiki
 ~[<mode>match[prefix-tag]then<f-count-prefix-tag>]
 ~[<mode>match[prefix-field]then<f-count-prefix-field>]
 ~[<mode>match[prefix-filter]then<f-count-prefix-filter>]
+~[<mode>match[prefix-command]then<f-count-prefix-command>]
+\end
+
+\function .snippet-lines(tid)
+[<tid>!field:plugin-type[plugin]!field:plugin-type[theme]!field:type[text/css]get[text]search-replace:g:regexp<max-snippet-source>,[$1]splitregexp[\n]limit[400]trim[]!is[blank]!regexp[^!+\s+]]
+\end
+
+\function .snippet-raw(tid, q)
+[.snippet-lines<tid>!regexp<snippet-skip-pragma>!regexp<snippet-skip-fence>!regexp<snippet-skip-tag-line>search:title<q>first[]]
+~[.snippet-lines<tid>search:title<q>first[]]
 \end
 
 \function .snippet(tid, q)
-[<tid>!field:plugin-type[plugin]!field:plugin-type[theme]!field:type[text/css]get[text]search-replace:g:regexp<max-snippet-source>,[$1]splitregexp[\n]limit[400]trim[]!is[blank]!regexp[^!+\s+]search:title<q>first[]]
-:map[search-replace:g:regexp<clean-snippet-prefix>,[]search-replace:g[''],[]search-replace:g[//],[]search-replace:g[`],[]search-replace:g[~~],[]trim[]search-replace:g:regexp<max-snippet-len>,[$1]]
+[.snippet-raw<tid>,<q>]
+:map[search-replace:g:regexp<clean-snippet-prefix>,[]search-replace:g:regexp<snippet-strip-macro>,[ ]search-replace:g:regexp<snippet-strip-tags>,[ ]search-replace:g:regexp<snippet-unwrap-pretty-link>,[$1]search-replace:g:regexp<snippet-unwrap-link>,[$1]search-replace:g:regexp<snippet-strip-transclude>,[ ]search-replace:g[''],[]search-replace:g[//],[]search-replace:g[`],[]search-replace:g[~~],[]search-replace:g:regexp<snippet-collapse-ws>,[ ]trim[]search-replace:g:regexp<max-snippet-len>,[$1]]
 \end
 
 \function .is-dropdown-open()
@@ -114,6 +146,13 @@ type: text/vnd.tiddlywiki
 </$let>
 \end
 
+\procedure execute-command-actions(cmdTid)
+<$let activeTid=<<.active-tiddler>> currentTiddler=<<.active-tiddler>>>
+	<$transclude $tiddler=<<cmdTid>> mode="inline"/>
+</$let>
+<<search-close-actions>>
+\end
+
 \procedure search-key-actions()
 <$let
 	q=<<.raw-query>>
@@ -122,11 +161,12 @@ type: text/vnd.tiddlywiki
 	pArg=<<.prefix-arg>>
 	fName=<<.field-name>>
 	fVal=<<.field-val>>
+	activeTid=<<.active-tiddler>>
 	primaryExpr={{{ [.primary-filter-expr<mode>] }}}
 	secondaryExpr={{{ [.secondary-filter-expr<mode>] }}}
-	canCreate={{{ [<q>minlength[1]!prefix[#]!prefix[@]!prefix[>]!is[tiddler]then[__CREATE__]] }}}
+	canCreate={{{ [<q>minlength[1]!prefix[#]!prefix[@]!prefix[>]!prefix[:]!is[tiddler]then[__CREATE__]] }}}
 >
-	<$set name="primaryList" filter="[<q>minlength[1]] :then[subfilter<primaryExpr>sort[title]] :sort:number[lowercase[]match<qLow>then[0]else<currentTiddler>lowercase[]prefix<qLow>then[1]else[2]]">
+	<$set name="primaryList" filter="[<q>minlength[1]] :then[subfilter<primaryExpr>] :sort:number[<mode>match[prefix-command]then[0]else<currentTiddler>lowercase[]match<qLow>then[0]else<currentTiddler>lowercase[]prefix<qLow>then[1]else[2]]">
 		<$set name="secondaryList" filter="[<q>minlength[1]] :then[subfilter<secondaryExpr>]">
 			<$set name="navItems" filter="[<q>minlength[1]] :then[enlist<primaryList>] [enlist<secondaryList>] [<canCreate>!is[blank]] :else[all[tiddlers]!is[system]!has[draft.of]!sort[modified]limit[6]]">
 		<$let
@@ -145,14 +185,18 @@ type: text/vnd.tiddlywiki
 					<$action-setfield $tiddler="$:/state/slipstream/search-selected" text=<<prevItem>> $timestamp="no"/>
 				</$let>
 			<%elseif [<event-key-descriptor>match[enter]] [<event-key-descriptor>match[((input-accept))]] %>
-				<%if [<currentSel>match[__CREATE__]] %>
+				<%if [<mode>match[prefix-command]] :filter[<currentSel>!is[blank]] %>
+					<$transclude $variable="execute-command-actions" cmdTid=<<currentSel>>/>
+				<%elseif [<currentSel>match[__CREATE__]] %>
 					<$transclude $variable="search-create-note-actions" noteTitle=<<q>>/>
 				<%elseif [<currentSel>!is[blank]] %>
 					<$action-navigate $to=<<currentSel>>/>
 					<<search-close-actions>>
 				<%endif%>
 			<%elseif [<event-key-descriptor>match[shift+enter]] [<event-key-descriptor>match[((input-accept-variant))]] %>
-				<%if [<currentSel>match[__CREATE__]] %>
+				<%if [<mode>match[prefix-command]] :filter[<currentSel>!is[blank]] %>
+					<$transclude $variable="execute-command-actions" cmdTid=<<currentSel>>/>
+				<%elseif [<currentSel>match[__CREATE__]] %>
 					<$transclude $variable="search-create-note-actions" noteTitle=<<q>>/>
 				<%elseif [<currentSel>!is[blank]] %>
 					<$action-sendmessage $message="tm-edit-tiddler" $param=<<currentSel>>/>
@@ -168,6 +212,43 @@ type: text/vnd.tiddlywiki
 		</$set>
 	</$set>
 </$let>
+\end
+
+\procedure command-result-item(cmdTid)
+<$tiddler tiddler=<<cmdTid>>>
+	<$button
+		actions="""<$transclude $variable="execute-command-actions" cmdTid=<<cmdTid>>/>"""
+		role="option"
+		aria-selected={{{ [<cmdTid>match<activeSel>then[true]else[false]] }}}
+		class={{{ [[mn-nav-item mn-search-result-item mn-command-row tc-btn-invisible]] [<cmdTid>match<activeSel>then[mn-search-item-selected]] +[join[ ]] }}}
+	>
+		<div class="mn-search-result-main">
+			<div class="mn-search-result-top">
+				<span class="mn-search-result-title-wrap">
+					<%if [<cmdTid>get[ss-icon]!is[blank]] %>
+						<span class="mn-search-result-icon"><$text text={{{ [<cmdTid>get[ss-icon]] }}}/></span>
+					<%elseif [<cmdTid>get[mn-icon]!is[blank]] %>
+						<span class="mn-search-result-icon"><$text text={{{ [<cmdTid>get[mn-icon]] }}}/></span>
+					<%elseif [<cmdTid>get[icon]!is[blank]] %>
+						<span class="mn-search-result-icon"><$transclude $tiddler={{{ [<cmdTid>get[icon]] }}}/></span>
+					<%endif%>
+					<span class="mn-search-result-title"><$view field="caption"><$view field="title"/></$view></span>
+				</span>
+				<span class="mn-search-result-meta">
+					<%if [<cmdTid>get[category]!is[blank]] %>
+						<span class="mn-command-category"><$text text={{{ [<cmdTid>get[category]] }}}/></span>
+					<%endif%>
+					<%if [<cmdTid>get[shortcut]!is[blank]] %>
+						<kbd class="mn-command-kbd"><$text text={{{ [<cmdTid>get[shortcut]] }}}/></kbd>
+					<%endif%>
+				</span>
+			</div>
+			<%if [<cmdTid>get[description]!is[blank]] %>
+				<div class="mn-search-result-snippet mn-command-description"><$text text={{{ [<cmdTid>get[description]] }}}/></div>
+			<%endif%>
+		</div>
+	</$button>
+</$tiddler>
 \end
 
 \procedure search-result-item(itemTid, showSnippet:"no", queryText:"")
@@ -221,6 +302,27 @@ type: text/vnd.tiddlywiki
 </$tiddler>
 \end
 
+\procedure topbar-slot-items(slotPos:"right")
+<$let activeTid=<<.active-tiddler>>>
+	<$list filter="[all[shadows+tiddlers]tag[$:/tags/Slipstream/TopBar]!has[draft.of]] [all[shadows+tiddlers]tag[$:/tags/SlipstreamTopBar]!has[draft.of]] +[unique[]]" variable="slotItem">
+		<$let
+			itemSlot={{{ [<slotItem>get[ss-slot]!is[blank]else[right]] }}}
+			cond={{{ [<slotItem>get[condition]] }}}
+			vis={{{ [<slotItem>get[ss-visibility]!is[blank]else[all]] }}}
+			visClass={{{ [<vis>match[desktop]then[mn-desktop-only]] ~[<vis>match[mobile]then[mn-mobile-only]] }}}
+		>
+			<%if [<itemSlot>match<slotPos>] %>
+				<%if [<cond>is[blank]] :or[<activeTid>subfilter<cond>limit[1]] %>
+					<div class={{{ [[mn-topbar-slot-item]] [<visClass>] +[join[ ]] }}}>
+						<$transclude $tiddler=<<slotItem>> mode="inline"/>
+					</div>
+				<%endif%>
+			<%endif%>
+		</$let>
+	</$list>
+</$let>
+\end
+
 \procedure search-dropdown-panel()
 <$let
 	q=<<.raw-query>>
@@ -230,12 +332,13 @@ type: text/vnd.tiddlywiki
 	pArg=<<.prefix-arg>>
 	fName=<<.field-name>>
 	fVal=<<.field-val>>
+	activeTid=<<.active-tiddler>>
 	primaryExpr={{{ [.primary-filter-expr<mode>] }}}
 	secondaryExpr={{{ [.secondary-filter-expr<mode>] }}}
 	countExpr={{{ [.count-filter-expr<mode>] }}}
-	canCreate={{{ [<q>minlength[1]!prefix[#]!prefix[@]!prefix[>]!is[tiddler]then[__CREATE__]] }}}
+	canCreate={{{ [<q>minlength[1]!prefix[#]!prefix[@]!prefix[>]!prefix[:]!is[tiddler]then[__CREATE__]] }}}
 >
-	<$set name="primaryList" filter="[<q>minlength[1]] :then[subfilter<primaryExpr>sort[title]] :sort:number[lowercase[]match<qLow>then[0]else<currentTiddler>lowercase[]prefix<qLow>then[1]else[2]]">
+	<$set name="primaryList" filter="[<q>minlength[1]] :then[subfilter<primaryExpr>] :sort:number[<mode>match[prefix-command]then[0]else<currentTiddler>lowercase[]match<qLow>then[0]else<currentTiddler>lowercase[]prefix<qLow>then[1]else[2]]">
 		<$set name="secondaryList" filter="[<q>minlength[1]] :then[subfilter<secondaryExpr>]">
 			<$set name="navItems" filter="[<q>minlength[1]] :then[enlist<primaryList>] [enlist<secondaryList>] [<canCreate>!is[blank]] :else[all[tiddlers]!is[system]!has[draft.of]!sort[modified]limit[6]]">
 		<$let
@@ -243,13 +346,14 @@ type: text/vnd.tiddlywiki
 			activeSel={{{ [{$:/state/slipstream/search-selected}] :filter[enlist<navItems>match<currentTiddler>] ~[<firstItem>] }}}
 			totalCount={{{ [<q>minlength[1]] :then[subfilter<countExpr>count[]] ~[[0]] }}}
 		>
-			<div class="mn-search-dropdown" role="listbox" aria-label="Search Results">
+			<div class="mn-search-dropdown" aria-label="Search Results">
 				<!-- Scope Filter Pills & Prefix Mode Header -->
 				<div class="mn-search-scope-bar">
 					<div class="mn-search-scope-pills">
 						<$button
 							class={{{ [[mn-search-scope-pill]] [<mode>match[all]then[mn-search-scope-pill-active]] +[join[ ]] }}}
 							tooltip="Search all standard notes (titles, content, and tags)"
+							aria-pressed={{{ [<mode>match[all]then[true]else[false]] }}}
 						>
 							<$action-setfield $tiddler="$:/state/slipstream/search-scope" text="all" $timestamp="no"/>
 							<$action-setfield $tiddler="$:/state/slipstream/search-selected" text="" $timestamp="no"/>
@@ -258,6 +362,7 @@ type: text/vnd.tiddlywiki
 						<$button
 							class={{{ [[mn-search-scope-pill]] [<mode>match[title]then[mn-search-scope-pill-active]] +[join[ ]] }}}
 							tooltip="Match note titles and captions only"
+							aria-pressed={{{ [<mode>match[title]then[true]else[false]] }}}
 						>
 							<$action-setfield $tiddler="$:/state/slipstream/search-scope" text="title" $timestamp="no"/>
 							<$action-setfield $tiddler="$:/state/slipstream/search-selected" text="" $timestamp="no"/>
@@ -266,6 +371,7 @@ type: text/vnd.tiddlywiki
 						<$button
 							class={{{ [[mn-search-scope-pill]] [<mode>match[tags]then[mn-search-scope-pill-active]] +[join[ ]] }}}
 							tooltip="Match notes by tag name"
+							aria-pressed={{{ [<mode>match[tags]then[true]else[false]] }}}
 						>
 							<$action-setfield $tiddler="$:/state/slipstream/search-scope" text="tags" $timestamp="no"/>
 							<$action-setfield $tiddler="$:/state/slipstream/search-selected" text="" $timestamp="no"/>
@@ -274,6 +380,7 @@ type: text/vnd.tiddlywiki
 						<$button
 							class={{{ [[mn-search-scope-pill]] [<mode>match[pinned]then[mn-search-scope-pill-active]] +[join[ ]] }}}
 							tooltip="Search within pinned shortcuts and currently open notes"
+							aria-pressed={{{ [<mode>match[pinned]then[true]else[false]] }}}
 						>
 							<$action-setfield $tiddler="$:/state/slipstream/search-scope" text="pinned" $timestamp="no"/>
 							<$action-setfield $tiddler="$:/state/slipstream/search-selected" text="" $timestamp="no"/>
@@ -282,16 +389,17 @@ type: text/vnd.tiddlywiki
 						<$button
 							class={{{ [[mn-search-scope-pill]] [<mode>match[system]then[mn-search-scope-pill-active]] +[join[ ]] }}}
 							tooltip="Search system and shadow tiddlers"
+							aria-pressed={{{ [<mode>match[system]then[true]else[false]] }}}
 						>
 							<$action-setfield $tiddler="$:/state/slipstream/search-scope" text="system" $timestamp="no"/>
 							<$action-setfield $tiddler="$:/state/slipstream/search-selected" text="" $timestamp="no"/>
 							System
 						</$button>
 					</div>
-					<$button actions=<<search-close-actions>> class="tc-btn-invisible mn-search-close-btn" tooltip="Close search (Esc)" aria-label="Close search">✕</$button>
+					<$button actions=<<search-close-actions>> class="tc-btn-invisible mn-search-close-btn" tooltip="Close search (Esc)" aria-label="Close search"><$transclude $variable="ss-icon-close" size="14"/></$button>
 				</div>
 
-				<!-- Active Prefix Syntax Banner (if query starts with #, @, or >) -->
+				<!-- Active Prefix Syntax Banner (if query starts with #, @, >, or :) -->
 				<%if [<mode>prefix[prefix-]] %>
 					<div class="mn-search-prefix-banner">
 						<%if [<mode>match[prefix-tag]] %>
@@ -303,17 +411,20 @@ type: text/vnd.tiddlywiki
 						<%elseif [<mode>match[prefix-filter]] %>
 							<span class="mn-badge">&gt;&#32;Live Filter</span>
 							<span class="mn-prop-label">Evaluating:&#32;<code><$text text=<<pArg>>/></code></span>
+						<%elseif [<mode>match[prefix-command]] %>
+							<span class="mn-badge">&gt;&#32;Command Palette</span>
+							<span class="mn-prop-label"><%if [<pArg>!is[blank]] %>Matching:&#32;<code><$text text=<<pArg>>/></code><%else%>Type a command or press&#32;<kbd>↵</kbd>&#32;to run<%endif%></span>
 						<%endif%>
 					</div>
 				<%endif%>
 
 				<%if [<q>minlength[1]] %>
 					<!-- Active Search Query Results -->
-					<div class="mn-search-sections">
+					<div id="mn-search-results-listbox" class="mn-search-sections" role="listbox" aria-label="Search Results">
 						<!-- Section 1: Title / Primary Matches -->
 						<$list filter="[subfilter<primaryExpr>limit[1]]" variable="hasPrimary">
-							<div class="mn-search-section">
-								<div class="mn-nav-heading mn-search-section-heading">
+							<div class="mn-search-section" role="group" aria-labelledby="mn-search-section-primary">
+								<div id="mn-search-section-primary" class="mn-nav-heading mn-search-section-heading">
 									<span>
 										<%if [<mode>match[all]] [<mode>match[title]] [<mode>match[system]] %>
 											Title Matches
@@ -325,23 +436,31 @@ type: text/vnd.tiddlywiki
 											Field Matches
 										<%elseif [<mode>match[prefix-filter]] %>
 											Filter Results
+										<%elseif [<mode>match[prefix-command]] %>
+											Commands
 										<%endif%>
 									</span>
 								</div>
-								<$list
-									filter="[subfilter<primaryExpr>sort[title]] :sort:number[lowercase[]match<qLow>then[0]else<currentTiddler>lowercase[]prefix<qLow>then[1]else[2]]"
-									variable="matchTid"
-								>
-									<$transclude $variable="search-result-item" itemTid=<<matchTid>> showSnippet="no" queryText=<<q>>/>
-								</$list>
+								<%if [<mode>match[prefix-command]] %>
+									<$list filter="[subfilter<primaryExpr>]" variable="cmdTid">
+										<$transclude $variable="command-result-item" cmdTid=<<cmdTid>>/>
+									</$list>
+								<%else%>
+									<$list
+										filter="[subfilter<primaryExpr>sort[title]] :sort:number[lowercase[]match<qLow>then[0]else<currentTiddler>lowercase[]prefix<qLow>then[1]else[2]]"
+										variable="matchTid"
+									>
+										<$transclude $variable="search-result-item" itemTid=<<matchTid>> showSnippet="no" queryText=<<q>>/>
+									</$list>
+								<%endif%>
 							</div>
 						</$list>
 
 						<!-- Section 2: Content & Tag Matches (when in 'all' or 'system' scope) -->
 						<%if [<secondaryExpr>!is[blank]] %>
 							<$list filter="[subfilter<secondaryExpr>limit[1]]" variable="hasSecondary">
-								<div class="mn-search-section">
-									<div class="mn-nav-heading mn-search-section-heading">
+								<div class="mn-search-section" role="group" aria-labelledby="mn-search-section-secondary">
+									<div id="mn-search-section-secondary" class="mn-nav-heading mn-search-section-heading">
 										<span>Content&#32;&amp;&#32;Tag Matches</span>
 									</div>
 									<$list filter="[subfilter<secondaryExpr>]" variable="bodyTid">
@@ -353,18 +472,22 @@ type: text/vnd.tiddlywiki
 
 						<!-- Empty State Message when 0 matches -->
 						<%if [<totalCount>match[0]] %>
-							<div class="mn-search-empty">No matching notes found.</div>
+							<div class="mn-search-empty">
+								<%if [<mode>match[prefix-command]] %>No matching commands found.<%else%>No matching notes found.<%endif%>
+							</div>
 						<%endif%>
 
 						<!-- Quick Create Note Action Row -->
 						<%if [<canCreate>match[__CREATE__]] %>
-							<div class="mn-search-create-section">
+							<div class="mn-search-create-section" role="group" aria-label="Quick create">
 								<$button
 									actions="""<$transclude $variable="search-create-note-actions" noteTitle=<<q>>/>"""
+									role="option"
+									aria-selected={{{ [[__CREATE__]match<activeSel>then[true]else[false]] }}}
 									class={{{ [[mn-nav-item mn-search-create-btn tc-btn-invisible]] [[__CREATE__]match<activeSel>then[mn-search-item-selected]] +[join[ ]] }}}
 								>
 									<span class="mn-search-create-label">
-										<span class="mn-search-create-icon">＋</span>
+										<span class="mn-search-create-icon"><$transclude $variable="ss-icon-plus" size="14"/></span>
 										<span>Create new note&#32;<strong>"<$text text=<<q>>/>"</strong></span>
 									</span>
 									<span class="mn-prop-label mn-search-shortcut-hint">Enter ↵</span>
@@ -375,7 +498,7 @@ type: text/vnd.tiddlywiki
 
 					<!-- Search Footer: Total Match Count, Keyboard Hints & Advanced Search Link -->
 					<div class="mn-search-footer">
-						<span class="mn-prop-label mn-search-count">
+						<span class="mn-prop-label mn-search-count" role="status" aria-live="polite" aria-atomic="true">
 							<$text text=<<totalCount>>/>&#32;<%if [<totalCount>match[1]] %>match<%else%>matches<%endif%>
 							<span class="mn-desktop-only mn-search-key-hints">&#32;·&#32;<kbd>↑↓</kbd>&#32;navigate&#32;·&#32;<kbd>↵</kbd>&#32;open&#32;·&#32;<kbd>⇧↵</kbd>&#32;edit</span>
 						</span>
@@ -389,9 +512,9 @@ type: text/vnd.tiddlywiki
 					</div>
 				<%else%>
 					<!-- Empty-Query Quick Switcher (Recent Notes & Prefix Syntax Tips) -->
-					<div class="mn-search-sections">
-						<div class="mn-search-section">
-							<div class="mn-nav-heading mn-search-section-heading">
+					<div id="mn-search-results-listbox" class="mn-search-sections" role="listbox" aria-label="Recent Notes">
+						<div class="mn-search-section" role="group" aria-labelledby="mn-search-section-recent">
+							<div id="mn-search-section-recent" class="mn-nav-heading mn-search-section-heading">
 								<span>Recent Notes</span>
 								<span class="mn-prop-label" style="text-transform:none;letter-spacing:normal;font-weight:500;">Quick Switcher</span>
 							</div>
@@ -406,7 +529,7 @@ type: text/vnd.tiddlywiki
 					</div>
 					<div class="mn-search-footer">
 						<span class="mn-prop-label mn-search-syntax-tips">
-							Tips: <code>#tag</code> · <code>@field:val</code> · <code>&gt;[filter]</code>
+							Tips: <code>#tag</code> · <code>@field:val</code> · <code>&gt;cmd</code> · <code>:cmd</code> · <code>&gt;[filter]</code>
 						</span>
 						<$button
 							actions=<<search-open-advanced-actions>>
@@ -425,7 +548,7 @@ type: text/vnd.tiddlywiki
 </$let>
 \end
 
-<%if [.is-dropdown-open[]match[yes]] :or[{$:/state/slipstream/mobile-search}match[open]] %>
+<%if [.is-dropdown-open[]match[yes]] :filter[.is-mobile[]match[no]] %>
 	<$button
 		actions=<<search-close-actions>>
 		class="mn-search-backdrop tc-btn-invisible"
@@ -434,34 +557,7 @@ type: text/vnd.tiddlywiki
 	/>
 <%endif%>
 
-<%if [{$:/state/slipstream/mobile-search}match[open]] %>
-	<!-- Active Mobile Search Overlay in TopBar -->
-	<div class="mn-topbar-mobile-search">
-		<$button
-			actions=<<search-close-actions>>
-			class="mn-pill-btn"
-			tooltip="Close Search"
-		>
-			✕
-		</$button>
-		<div class="mn-topbar-mobile-search-field">
-			<$keyboard key="((input-up)) ((input-down)) ((input-accept)) ((input-accept-variant)) ((input-cancel)) ((advanced-search-sidebar)) up down enter shift+enter escape ctrl+shift+a cmd+shift+a" actions=<<search-key-actions>>>
-				<$edit-text
-					tiddler="$:/temp/volatile/slipstream/global-search"
-					field="text"
-					tag="input"
-					type="search"
-					placeholder="Search, #tag, @field, or >filter..."
-					class="mn-search-input mn-mobile-search-input"
-					focus="true"
-					inputActions=<<search-input-actions>>
-				/>
-			</$keyboard>
-			<<search-dropdown-panel>>
-		</div>
-	</div>
-<%else%>
-	<!-- Standard Left Brand & Navigation Toggle -->
+<!-- Standard Left Brand, Navigation Toggle, Back/Forward & Breadcrumbs -->
 	<div class="mn-topbar-left">
 		<$button
 			set="$:/state/slipstream/left-panel"
@@ -469,26 +565,81 @@ type: text/vnd.tiddlywiki
 			class={{{ [[mn-pill-btn mn-topbar-menu-btn]] [.is-left-open[]match[yes]then[mn-pill-btn-subtle-active]] +[join[ ]] }}}
 			tooltip="Toggle Navigation"
 			aria-label="Toggle Navigation"
+			aria-expanded={{{ [.is-left-open[]match[yes]then[true]else[false]] }}}
+			aria-controls="mn-panel-left"
 		>
 			<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 				<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
 				<line x1="9" y1="3" x2="9" y2="21"/>
 			</svg>
 		</$button>
-		<span class="mn-site-brand">
+		<div class="mn-history-controls mn-desktop-only" role="group" aria-label="History navigation">
+			<$button
+				message="tm-slipstream-nav-back"
+				disabled={{{ [{$:/state/slipstream/nav-can-back}match[yes]then[no]else[yes]] }}}
+				class="mn-pill-btn mn-history-btn"
+				tooltip="Navigate back (Alt+Left)"
+				aria-label="Navigate back"
+			>
+				<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<line x1="19" y1="12" x2="5" y2="12"/>
+					<polyline points="12 19 5 12 12 5"/>
+				</svg>
+			</$button>
+			<$button
+				message="tm-slipstream-nav-forward"
+				disabled={{{ [{$:/state/slipstream/nav-can-forward}match[yes]then[no]else[yes]] }}}
+				class="mn-pill-btn mn-history-btn"
+				tooltip="Navigate forward (Alt+Right)"
+				aria-label="Navigate forward"
+			>
+				<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<line x1="5" y1="12" x2="19" y2="12"/>
+					<polyline points="12 5 19 12 12 19"/>
+				</svg>
+			</$button>
+		</div>
+		<nav class="mn-site-brand mn-breadcrumb-trail" aria-label="Breadcrumb">
 			<$link to=<<.active-tiddler>> class="mn-brand-title">
 				<$text text={{{ [{$:/SiteTitle}!is[blank]else[Slipstream]] }}}/>
 			</$link>
 			<%if [.active-tiddler[]!is[blank]] %>
-				<span class="mn-breadcrumb-sep mn-desktop-only">/</span>
-				<span class="mn-breadcrumb-current mn-desktop-only"><$text text=<<.active-title>>/></span>
+				<$let activeTid=<<.active-tiddler>> crumbMode=<<.breadcrumb-mode>>>
+					<%if [<crumbMode>match[trail]] %>
+						<$list filter="[.breadcrumb-trail<activeTid>]" variable="crumbTid">
+							<span class="mn-breadcrumb-sep mn-desktop-only" aria-hidden="true">/</span>
+							<$link to=<<crumbTid>> class="mn-breadcrumb-item mn-desktop-only">
+								<$view tiddler=<<crumbTid>> field="caption"><$text text=<<crumbTid>>/></$view>
+							</$link>
+						</$list>
+					<%else%>
+						<$list filter="[.breadcrumb-ancestors<activeTid>]" variable="crumbTid">
+							<span class="mn-breadcrumb-sep mn-desktop-only" aria-hidden="true">/</span>
+							<$link to=<<crumbTid>> class="mn-breadcrumb-item mn-desktop-only">
+								<$view tiddler=<<crumbTid>> field="caption"><$text text=<<crumbTid>>/></$view>
+							</$link>
+						</$list>
+					<%endif%>
+					<span class="mn-breadcrumb-sep mn-desktop-only" aria-hidden="true">/</span>
+					<span class="mn-breadcrumb-current mn-desktop-only" aria-current="page"><$text text=<<.active-title>>/></span>
+				</$let>
 			<%endif%>
-		</span>
+		</nav>
+		<div class="mn-topbar-slot mn-topbar-slot-left mn-desktop-only">
+			<$transclude $variable="topbar-slot-items" slotPos="left"/>
+		</div>
 	</div>
 
 	<!-- Desktop Center Search Input -->
 	<div class="mn-topbar-center mn-desktop-only">
-		<div class="mn-search-input-wrapper">
+		<div
+			class="mn-search-input-wrapper"
+			role="combobox"
+			aria-expanded={{{ [.is-dropdown-open[]match[yes]then[true]else[false]] }}}
+			aria-haspopup="listbox"
+			aria-controls="mn-search-results-listbox"
+			aria-label="Global search"
+		>
 			<span class="mn-search-leading-icon" aria-hidden="true">
 				<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
 					<circle cx="11" cy="11" r="8"/>
@@ -496,15 +647,18 @@ type: text/vnd.tiddlywiki
 				</svg>
 			</span>
 			<$keyboard key="((input-up)) ((input-down)) ((input-accept)) ((input-accept-variant)) ((input-cancel)) ((advanced-search-sidebar)) up down enter shift+enter escape ctrl+shift+a cmd+shift+a" actions=<<search-key-actions>>>
-				<$edit-text
-					tiddler="$:/temp/volatile/slipstream/global-search"
-					field="text"
-					tag="input"
-					type="search"
-					placeholder="Search or jump to note, #tag, @field, >[filter]..."
-					class="mn-search-input"
-					inputActions=<<search-input-actions>>
-				/>
+				<label class="mn-search-input-label">
+					<span class="mn-sr-only">Global search</span>
+					<$edit-text
+						tiddler="$:/temp/volatile/slipstream/global-search"
+						field="text"
+						tag="input"
+						type="search"
+						placeholder="Search or jump to note, >cmd, #tag, @field, >[filter]..."
+						class="mn-search-input"
+						inputActions=<<search-input-actions>>
+					/>
+				</label>
 			</$keyboard>
 			<%if [.is-dropdown-open[]match[no]] %>
 				<$button
@@ -522,8 +676,11 @@ type: text/vnd.tiddlywiki
 		<%endif%>
 	</div>
 
-	<!-- TopBar Right Controls: Desktop New Note + Right Inspector Toggle vs Mobile Pin Button -->
+	<!-- TopBar Right Controls: Extension Slot + Desktop New Note + Right Inspector Toggle vs Mobile Pin Button -->
 	<div class="mn-topbar-right">
+		<div class="mn-topbar-slot mn-topbar-slot-right">
+			<$transclude $variable="topbar-slot-items" slotPos="right"/>
+		</div>
 		<!-- Desktop-Only: Quick New Note Action -->
 		<$button
 			message="tm-new-tiddler"
@@ -545,6 +702,8 @@ type: text/vnd.tiddlywiki
 			class={{{ [[mn-pill-btn mn-desktop-only mn-topbar-context-btn]] [{$:/state/slipstream/right-panel}!match[no]then[mn-pill-btn-subtle-active]] +[join[ ]] }}}
 			tooltip="Toggle Right Context Inspector (Backlinks, Outline, Fields)"
 			aria-label="Toggle Context Inspector"
+			aria-expanded={{{ [{$:/state/slipstream/right-panel}match[no]then[false]else[true]] }}}
+			aria-controls="mn-panel-right"
 		>
 			<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px;">
 				<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
@@ -563,6 +722,7 @@ type: text/vnd.tiddlywiki
 					class={{{ [[mn-pill-btn mn-mobile-only mn-pin-btn]] [<activeTid>tag[$:/tags/Pinned]then[mn-pill-btn-subtle-active]] +[join[ ]] }}}
 					tooltip={{{ [<activeTid>tag[$:/tags/Pinned]then[Unpin note from shortcuts]else[Pin note to shortcuts]] }}}
 					aria-label="Pin note"
+					aria-pressed={{{ [<activeTid>tag[$:/tags/Pinned]then[true]else[false]] }}}
 				>
 					<%if [<activeTid>tag[$:/tags/Pinned]] %>
 						<$action-listops $tiddler=<<activeTid>> $tags="-[[$:/tags/Pinned]]"/>
@@ -577,4 +737,3 @@ type: text/vnd.tiddlywiki
 			</$let>
 		<%endif%>
 	</div>
-<%endif%>

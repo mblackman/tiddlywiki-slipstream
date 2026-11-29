@@ -1,0 +1,129 @@
+title: $:/plugins/mblackman/slipstream/ui/ShortcutModal
+type: text/vnd.tiddlywiki
+
+\whitespace trim
+\import [[$:/plugins/mblackman/slipstream/widgets/ui-primitives]]
+
+\procedure close-shortcut-modal()
+<$action-setfield $tiddler="$:/state/slipstream/shortcut-modal" text="no" $timestamp="no"/>
+\end
+
+<%if [{$:/state/slipstream/shortcut-modal}match[yes]] %>
+	<$keyboard key="escape" actions=<<close-shortcut-modal>> class="mn-keyboard-contents">
+		<$button
+			actions=<<close-shortcut-modal>>
+			class="mn-shortcut-backdrop tc-btn-invisible"
+			aria-label="Close keyboard shortcuts"
+			tabindex="-1"
+		/>
+		<div
+			class="mn-shortcut-modal"
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby="mn-shortcut-modal-title"
+		>
+			<header class="mn-shortcut-modal-header">
+				<h2 id="mn-shortcut-modal-title" class="mn-shortcut-modal-title">Keyboard Shortcuts</h2>
+				<$button
+					actions=<<close-shortcut-modal>>
+					class="mn-pill-btn tc-btn-invisible mn-shortcut-close-btn"
+					tooltip="Close shortcuts (Esc)"
+					aria-label="Close keyboard shortcuts"
+				>
+					<$transclude $variable="ss-icon-close" size="16"/>
+				</$button>
+			</header>
+
+			<div class="mn-shortcut-modal-body">
+				<section class="mn-shortcut-group" aria-label="Search and commands">
+					<h3 class="mn-shortcut-group-heading">Search &amp; Commands</h3>
+					<dl class="mn-shortcut-list">
+						<div class="mn-shortcut-row">
+							<dt class="mn-shortcut-desc">Quick Switcher &amp; Search</dt>
+							<dd class="mn-shortcut-keys"><kbd>Cmd/Ctrl</kbd> + <kbd>K</kbd></dd>
+						</div>
+						<div class="mn-shortcut-row">
+							<dt class="mn-shortcut-desc">Open Command Palette</dt>
+							<dd class="mn-shortcut-keys"><kbd>Cmd/Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd></dd>
+						</div>
+						<div class="mn-shortcut-row">
+							<dt class="mn-shortcut-desc">Focus Global Search</dt>
+							<dd class="mn-shortcut-keys"><kbd>Cmd/Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd></dd>
+						</div>
+					</dl>
+				</section>
+
+				<section class="mn-shortcut-group" aria-label="Workspace and focus">
+					<h3 class="mn-shortcut-group-heading">Workspace &amp; Focus</h3>
+					<dl class="mn-shortcut-list">
+						<div class="mn-shortcut-row">
+							<dt class="mn-shortcut-desc">Toggle Left Navigation Rail</dt>
+							<dd class="mn-shortcut-keys"><kbd>Cmd/Ctrl</kbd> + <kbd>\</kbd></dd>
+						</div>
+						<div class="mn-shortcut-row">
+							<dt class="mn-shortcut-desc">Toggle Right Context Inspector</dt>
+							<dd class="mn-shortcut-keys"><kbd>Cmd/Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>\</kbd></dd>
+						</div>
+						<div class="mn-shortcut-row">
+							<dt class="mn-shortcut-desc">Toggle Zen / Focus Mode</dt>
+							<dd class="mn-shortcut-keys"><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd></dd>
+						</div>
+						<div class="mn-shortcut-row">
+							<dt class="mn-shortcut-desc">Toggle Wide Layout on Current Note</dt>
+							<dd class="mn-shortcut-keys"><kbd>Alt</kbd> + <kbd>W</kbd></dd>
+						</div>
+						<div class="mn-shortcut-row">
+							<dt class="mn-shortcut-desc">Toggle Keyboard Shortcuts</dt>
+							<dd class="mn-shortcut-keys"><kbd>?</kbd></dd>
+						</div>
+					</dl>
+				</section>
+
+				<section class="mn-shortcut-group" aria-label="Navigation and history">
+					<h3 class="mn-shortcut-group-heading">Navigation &amp; History</h3>
+					<dl class="mn-shortcut-list">
+						<div class="mn-shortcut-row">
+							<dt class="mn-shortcut-desc">Navigate Back in History</dt>
+							<dd class="mn-shortcut-keys"><kbd>Alt</kbd> + <kbd>Left</kbd></dd>
+						</div>
+						<div class="mn-shortcut-row">
+							<dt class="mn-shortcut-desc">Navigate Forward in History</dt>
+							<dd class="mn-shortcut-keys"><kbd>Alt</kbd> + <kbd>Right</kbd></dd>
+						</div>
+						<div class="mn-shortcut-row">
+							<dt class="mn-shortcut-desc">Jump to Open Story Note 1 to 9</dt>
+							<dd class="mn-shortcut-keys"><kbd>Alt</kbd> + <kbd>1</kbd>..<kbd>9</kbd></dd>
+						</div>
+						<div class="mn-shortcut-row">
+							<dt class="mn-shortcut-desc">Dismiss Dialog or Exit Zen Mode</dt>
+							<dd class="mn-shortcut-keys"><kbd>Esc</kbd></dd>
+						</div>
+					</dl>
+				</section>
+
+				<%if [all[shadows+tiddlers]tag[$:/tags/Slipstream/Command]!has[draft.of]has[shortcut]limit[1]] %>
+					<section class="mn-shortcut-group" aria-label="Registered commands">
+						<h3 class="mn-shortcut-group-heading">Registered Commands</h3>
+						<dl class="mn-shortcut-list">
+							<$list filter="[all[shadows+tiddlers]tag[$:/tags/Slipstream/Command]!has[draft.of]has[shortcut]sort[caption]]" variable="cmdTid">
+								<$let cmdShortcut={{{ [<cmdTid>get[shortcut]trim[]] }}}>
+									<%if [<cmdShortcut>!is[blank]] %>
+										<div class="mn-shortcut-row">
+											<dt class="mn-shortcut-desc">
+												<$view tiddler=<<cmdTid>> field="caption"><$text text=<<cmdTid>>/></$view>
+												<%if [<cmdTid>get[category]!is[blank]] %>
+													<span class="mn-shortcut-category"><$text text={{{ [<cmdTid>get[category]] }}}/></span>
+												<%endif%>
+											</dt>
+											<dd class="mn-shortcut-keys"><kbd><$text text=<<cmdShortcut>>/></kbd></dd>
+										</div>
+									<%endif%>
+								</$let>
+							</$list>
+						</dl>
+					</section>
+				<%endif%>
+			</div>
+		</div>
+	</$keyboard>
+<%endif%>

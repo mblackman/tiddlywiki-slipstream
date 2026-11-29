@@ -1,0 +1,19 @@
+title: $:/plugins/mblackman/slipstream/commands/toggle-wide-mode
+tags: $:/tags/Slipstream/Command
+caption: Toggle Wide Mode
+description: Expand or collapse the active note between standard reading width and wide dashboard layout
+category: Workspace
+shortcut: Alt+W
+condition: [!is[blank]!has[draft.of]]
+icon: $:/core/images/storyview-classic
+type: text/vnd.tiddlywiki
+
+\whitespace trim
+<%if [<activeTid>tag[Wide]] :or[<activeTid>field:page-width[wide]] %>
+	<$action-listops $tiddler=<<activeTid>> $tags="-[[Wide]]"/>
+	<%if [<activeTid>field:page-width[wide]] %>
+		<$action-deletefield $tiddler=<<activeTid>> page-width/>
+	<%endif%>
+<%else%>
+	<$action-listops $tiddler=<<activeTid>> $tags="[[Wide]]"/>
+<%endif%>

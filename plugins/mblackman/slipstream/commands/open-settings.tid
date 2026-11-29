@@ -1,0 +1,10 @@
+title: $:/plugins/mblackman/slipstream/commands/open-settings
+tags: $:/tags/Slipstream/Command
+caption: Open Slipstream Settings
+description: Configure layout, sidebars, breadcrumbs, properties, and palettes
+category: Navigation
+icon: $:/core/images/options-button
+type: text/vnd.tiddlywiki
+
+\whitespace trim
+<$action-navigate $to="$:/plugins/mblackman/slipstream/settings"/>
