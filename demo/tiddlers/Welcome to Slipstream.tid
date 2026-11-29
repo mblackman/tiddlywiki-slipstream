@@ -3,7 +3,7 @@ tags: $:/tags/Pinned Guide
 caption: Welcome
 ss-icon: 🌊
 status: Active
-version: 0.4.0
+version: 1.1.0
 modified: 20261016160000000
 created: 20261016120000000
 
@@ -14,7 +14,7 @@ created: 20261016120000000
 !! Key Features You Can Test Right Now
 
 # ''Three-Column Desktop Workspace (`>= 1024px`)'':
-#* Click `☰` (top-left) to toggle the ''Left Navigation Rail'' (with your pinned notes, open tiddlers, recent history, and core tools).
+#* Click the sidebar toggle icon (top-left) to toggle the ''Left Navigation Rail'' (with your pinned notes, open tiddlers, recent history, and core tools).
 #* Click ''Context'' (top-right) to toggle the ''Right Context Inspector'', which updates dynamically to show the active tiddler's backlinks, document outline, and fields.
 # ''Comfortable Reading Measure with Wide Mode Breakout'':
 #* Standard prose notes (like [[Writing & Typography]]) stay centered at an ergonomic `72ch` (`840px`), keeping text distraction-free.
@@ -35,4 +35,4 @@ created: 20261016120000000
 * [[Slipstream UI Primitives]] — Interactive reference and code snippets for Slipstream's built-in widgets.
 * [[Connecting Ideas & Backlinks]] — Harnessing bidirectional linking and inspecting incoming references.
 * [[Customizing Slipstream]] — How to customize pinned shortcuts, inspector tabs, breakout widths, and palettes.
-* [[$:/plugins/mblackman/slipstream/docs|Slipstream Reference & Knowledge Base (Bundled)]] — Complete documentation bundled in the plugin package for all installs.
+* [[Slipstream Reference & Knowledge Base (Bundled)|$:/plugins/mblackman/slipstream/docs]] - Complete documentation bundled in the plugin package for all installs.

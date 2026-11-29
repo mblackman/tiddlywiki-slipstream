@@ -4,7 +4,7 @@ tags: $:/tags/Slipstream/Docs
 order: 4
 type: text/vnd.tiddlywiki
 
-Slipstream is designed to be shaped around your workflow using standard TiddlyWiki tagging conventions and configuration tiddlers. You never need to modify theme core code.
+Slipstream is designed to be shaped around your workflow and extended by companion or host plugins using standard TiddlyWiki tagging conventions and configuration tiddlers. You never need to modify theme core code.
 
 ---
 
@@ -14,8 +14,8 @@ You can pin notes, hubs, and frequently visited topics to the **Left Navigation 
 
 * Tag any note with `[[$:/tags/Pinned]]`.
 * (Optional) Add a `caption` field (e.g. `Index`, `Writing`, `Projects`).
-* (Optional) Add an `ss-icon` field (e.g. `🗂️`, `✍️`, `🌊`) or standard `icon` field.
-* **Reorder & Arrange**: Drag and drop pinned shortcuts directly in the Left Navigation sidebar, or click **Reorder** in the Pinned Shortcuts header (or in [[Settings|$:/plugins/mblackman/slipstream/settings]]) to move items with ↑ / ↓ buttons. Pinned order is automatically saved into [[$:/tags/Pinned]] and syncs across all your devices.
+* (Optional) Add an `ss-icon` field or standard `icon` field (referencing an SVG tiddler).
+* **Reorder & Arrange**: Drag and drop pinned shortcuts directly in the Left Navigation sidebar, or click **Reorder** in the Pinned Shortcuts header (or in [[Settings|$:/plugins/mblackman/slipstream/settings]]) to move items up or down. Pinned order is automatically saved into [[$:/tags/Pinned]] and syncs across all your devices.
 
 To customize the filter used for pinned shortcuts, edit `$:/config/slipstream/pinned-filter` in [[$:/plugins/mblackman/slipstream/settings]].
 
@@ -27,7 +27,7 @@ In desktop viewports (`>= 1024px`), both sidebars feature draggable resizer hand
 
 * **Drag to Resize**: Hover over the vertical divider and drag horizontally to widen or narrow either sidebar.
 * **Double-Click to Reset**: Double-click any divider to quickly reset that sidebar back to the default `272px`.
-* **Keyboard Accessible**: Focus the divider with <kbd>Tab</kbd> and use <kbd>←</kbd> / <kbd>→</kbd> (or <kbd>Shift</kbd> + Arrow keys for larger 25px steps) to adjust the width, or press <kbd>Enter</kbd> / <kbd>Home</kbd> to reset.
+* **Keyboard Accessible**: Focus the divider with <kbd>Tab</kbd> and use Left/Right arrow keys (or <kbd>Shift</kbd> + Arrow keys for larger 25px steps) to adjust the width, or press <kbd>Enter</kbd> / <kbd>Home</kbd> to reset.
 * **Device-Specific Persistence**: Custom widths are saved locally per browser/device in `localStorage` and `$:/state/slipstream/`, ensuring wide desktop monitors and smaller laptop screens retain independent dimensions without syncing across devices. Widths can also be customized manually in [[$:/plugins/mblackman/slipstream/settings]].
 
 ---
@@ -37,6 +37,7 @@ In desktop viewports (`>= 1024px`), both sidebars feature draggable resizer hand
 By default, Slipstream centers notes at `840px` for reading comfort.
 
 When you want a tiddler to expand to full dashboard width (`1120px`):
+
 * Tag the note `Wide`, OR
 * Add the field `page-width: wide`.
 
@@ -44,26 +45,71 @@ You can customize the breakout filter (`$:/config/slipstream/wide-filter`) or co
 
 ---
 
-! 3. Extensible Left Navigation Sections
+! 4. Extension Slots (`$:/tags/Slipstream/*`)
 
-You can add custom sections to the Left Navigation Rail:
+Host plugins (such as `tiddlypwa`) and companion plugins (such as `Timelord`, `Projectify`, or `journal`) can plug directly into Slipstream's workspace chrome using canonical `$:/tags/Slipstream/*` tags.
 
-1. Create a new tiddler.
-2. Tag it with `[[$:/tags/Slipstream/LeftNav]]`.
-3. Write any wikitext, filter list, or widget inside the tiddler body.
+!! TopBar Slot (`$:/tags/Slipstream/TopBar`)
 
----
+Inject compact status indicators or global controls into the sticky TopBar:
 
-! 4. Extensible Context Inspector Tabs
+* `tags`: `$:/tags/Slipstream/TopBar`
+* `ss-slot` (optional): `right` (default, placed before the New button) or `left` (placed after the breadcrumb trail on desktop)
+* `ss-visibility` (optional): `all` (default), `desktop`, or `mobile`
+* `condition` (optional): TiddlyWiki filter evaluated against the active tiddler; renders only when non-empty
+* `list-before` / `list-after`: standard TiddlyWiki ordering
 
-The Right Context Inspector can be extended with your own custom tabs:
+!! Left Navigation Slot (`$:/tags/Slipstream/LeftNav`)
 
-1. Create a new tiddler.
-2. Tag it with `[[$:/tags/Slipstream/InspectorTab]]`.
-3. Add a `caption` field (e.g. `Graph`, `Tasks`, or `Citations`).
-4. In the body, write any wikitext or filter you wish.
+Add custom sections to the Left Navigation Rail:
 
-Your custom tab will automatically render in both the desktop Right Inspector and the mobile Context bottom sheet!
+* `tags`: `$:/tags/Slipstream/LeftNav` (legacy alias `$:/tags/ModernNotebook/LeftNav` is also supported)
+* Write any wikitext, filter list, or widget inside the tiddler body.
+
+!! Context Inspector Tabs v2 (`$:/tags/Slipstream/InspectorTab`)
+
+Add first-class tabs alongside `Backlinks`, `Outline`, and `Fields` in both the desktop Right Inspector and the mobile Context bottom sheet:
+
+* `tags`: `$:/tags/Slipstream/InspectorTab` (legacy alias `$:/tags/ModernNotebook/InspectorTab` is also supported)
+* `caption`: Tab label (e.g. `History`, `Tasks`, or `Citations`)
+* `ss-count-filter` (optional): Filter evaluated against the active tiddler; when it returns a positive number, renders a badge count on the tab button
+* `condition` (optional): Filter evaluated against the active tiddler (e.g. `[!has[draft.of]]`); hides the tab when empty and falls back cleanly to `Backlinks` if the active tab disappears
+* Both `currentTiddler` and `activeTiddler` are bound to the active note inside your tab body.
+
+!! Mobile Bottom Bar Slot (`$:/tags/Slipstream/BottomBar`)
+
+Add mobile thumb-zone shortcuts without crowding 390px touch targets:
+
+* `tags`: `$:/tags/Slipstream/BottomBar` (legacy alias `$:/tags/ModernNotebook/BottomBar` is also supported)
+* `caption`: Short 1-word label (e.g. `Today`, `Sync`)
+* `ss-placement` (optional): `sheet` (default, rendered in the `More` bottom sheet's Quick Shortcuts row) or `bar` (capped at 1 item directly in the mobile bottom bar; overflow falls back to the `More` sheet)
+* `condition` (optional): Filter evaluated against the active tiddler
+
+!! Command Palette Commands (`$:/tags/Slipstream/Command`)
+
+Register keyboard-accessible actions in the unified Quick Switcher (`Cmd/Ctrl+K` with `>` or `:` prefix, or `Cmd/Ctrl+Shift+P`):
+
+* `tags`: `$:/tags/Slipstream/Command`
+* `caption`: Human-readable command label (e.g. `Open Today's Journal`)
+* `description` (optional): Subtitle and search keywords
+* `category` (optional): Grouping label (`Workspace`, `Navigation`, `Appearance`, `Note`, or plugin name)
+* `shortcut` (optional): Display hint (e.g. `Alt+J`)
+* `ss-icon` / `icon` (optional): Leading icon text or SVG tiddler title
+* `condition` (optional): Filter evaluated against the active tiddler (e.g. `[!is[blank]!has[draft.of]]`)
+* `text`: Pure TiddlyWiki action widgets only (executed via `<$transclude>` with `activeTid` and `currentTiddler` bound to the active note).
+
+!! Mobile Pull / Refresh Action (`$:/tags/Slipstream/PullAction`)
+
+Provide an opt-in mobile refresh or sync trigger (zero touch listeners are attached unless at least one matching tiddler exists):
+
+* `tags`: `$:/tags/Slipstream/PullAction`
+* `caption` (optional): Accessible button label
+* `condition` (optional): Filter evaluated against the active tiddler
+* `text`: Pure TiddlyWiki action widgets invoked when the user triggers the pull-down gesture or trailing refresh button.
+
+!! Note Templates (`$:/tags/Slipstream/Template`)
+
+Tag reusable note templates with `$:/tags/Slipstream/Template` (alongside standard `$:/tags/Template`) for template-based note creation workflows.
 
 ---
 

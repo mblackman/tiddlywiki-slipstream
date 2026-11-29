@@ -15,14 +15,14 @@ Slipstream transforms TiddlyWiki into a polished, modern note-taking experience 
 
 ## Why Slipstream?
 
-* 📖 **Distraction-Free Writing**: Notes stay centered at a comfortable reading width so your eyes don't get tired scanning wide desktop monitors.
-* 🧭 **3-Column Desktop Workspace**: Keep your navigation on the left, your writing in the center, and contextual info on the right. Both side panels collapse smoothly whenever you want total focus.
-* 🔍 **Right Context Inspector**: Stay in flow with instant access to backlinks, an auto-generated table of contents with jump links, and an inline field manager for the note you're reading.
-* 📱 **First-Class Mobile Experience**: Automatically adapts to phones with smooth single-note focus, a swipeable switcher for open notes, and thumb-friendly bottom navigation.
+* 📖 **Distraction-Free Writing & Zen Mode**: Notes stay centered at a comfortable reading width (`840px`), with `Alt+Shift+F` Focus Mode and `?` keyboard shortcut reference.
+* 🧭 **3-Column Desktop Workspace & Split View**: Keep navigation on the left, writing in the center, and contextual info on the right. Pin a second note side-by-side in 2-column Split View, or switch open notes with the automatic Desktop Tab Bar when LeftNav is collapsed.
+* ⚡ **Unified Command Palette & Hover Previews**: Press `Cmd/Ctrl+K` for Quick Switcher (`#tag`, `@field:val`, `>[filter]`) or `Cmd/Ctrl+Shift+P` (`>` / `:`) for built-in and custom commands, plus desktop hover link previews.
+* 🔍 **Right Context Inspector v2**: Stay in flow with Backlink context snippets, lazy Unlinked Mentions, zero-refresh scrollspy Document Outline (wikitext & Markdown), and an inline field manager.
+* 📱 **First-Class Mobile Experience**: Single-note cross-fade mode with swipe-to-dismiss bottom sheets, thumb-zone Search Sheet, edge-safe horizontal swipe navigation, and a keyboard-aware floating wikitext editor toolbar.
 * ↔️ **Wide Mode for Dashboards**: Tag any note `Wide` to expand it into a full-width canvas for dashboards, kanban boards, and gallery grids.
-* 🧩 **Drop-in UI Primitives**: Build clean dashboards easily using built-in widgets for auto-fitting grids, cards, progress bars, and header banners.
-* 🎨 **Works with Any Palette**: Adapts automatically to light, dark, and community color palettes with zero contrast or readability issues.
-* 🧼 **Zero CSS Bleed**: Completely self-contained. Switch back and forth between Slipstream and standard TiddlyWiki layouts without breaking your wiki's styles.
+* 🧩 **UI Primitives v2 & Extension Slots**: Build dashboards with `$ss.hero`, `$ss.grid`, `$ss.card`, `$ss.callout`, `$ss.collapse`, `$ss.stat-row`/`$ss.stat`, `$ss.tabs`, `$ss.progress`, and typed `$ss.prop-pill`, plus `$:/tags/Slipstream/*` extension slots.
+* 🎨 **WCAG AA Palettes & Zero CSS Bleed**: Adapts automatically to light, dark, and community palettes via OKLab tokens. Switch layouts live with `Ctrl+Shift+L` with zero global CSS bleed.
 
 ---
 
