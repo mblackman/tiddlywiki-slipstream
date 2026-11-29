@@ -61,7 +61,6 @@ describe("Slipstream Plugin ($:/plugins/mblackman/slipstream)", () => {
       "$:/plugins/mblackman/slipstream/ui/PinnedTiddlerBar",
       "$:/plugins/mblackman/slipstream/palettes/SlipstreamLight",
       "$:/plugins/mblackman/slipstream/palettes/SlipstreamDark",
-      "$:/config/ui/SideBar/More/horizontal",
     ];
 
     for (const title of expectedShadows) {
@@ -442,7 +441,7 @@ describe("Slipstream Plugin ($:/plugins/mblackman/slipstream)", () => {
     expect(leftNavOpenHtml).toContain("tc-sidebar-tab-open-row");
     expect(leftNavOpenHtml).toContain("mn-nav-item-active");
     expect(leftNavOpenHtml).toContain("Welcome to Slipstream");
-    expect(leftNavOpenHtml).toContain("✕");
+    expect(leftNavOpenHtml).toContain("mn-icon-close");
     expect(leftNavOpenHtml).toContain("Clear");
     expect(leftNavOpenHtml).toContain("Close all open notes");
 
@@ -468,10 +467,10 @@ describe("Slipstream Plugin ($:/plugins/mblackman/slipstream)", () => {
 
     function checkSelectorGroup(rawGroup) {
       const group = rawGroup.trim();
-      if (!group || group.startsWith("@") || group === ":root") return;
+      if (!group || group.startsWith("@")) return;
       const individualSelectors = group.split(",").map((s) => s.trim()).filter(Boolean);
       for (const sel of individualSelectors) {
-        if (!sel.includes(".mn-") && sel !== ":root") {
+        if (!sel.includes(".mn-")) {
           unscopedSelectors.push(sel);
         }
       }
@@ -1601,7 +1600,7 @@ describe("Slipstream Plugin ($:/plugins/mblackman/slipstream)", () => {
     expect($tw.wiki.getTiddlerText("$:/state/slipstream/left-width")).toBe("380px");
 
     resizerModule.resetWidth("left");
-    expect($tw.wiki.getTiddlerText("$:/state/slipstream/left-width")).toBe("272px");
+    expect($tw.wiki.getTiddlerText("$:/state/slipstream/left-width")).toBeUndefined();
 
     // Verify TiddlyWiki default SyncFilter excludes $:/state/ from server synchronization
     const syncFilter = $tw.wiki.getTiddlerText("$:/config/SyncFilter") || "";
@@ -2071,13 +2070,13 @@ describe("Slipstream Plugin ($:/plugins/mblackman/slipstream)", () => {
     }
 
     // Verify Obsidian-inspired core design tokens and semantic <<colour ...>> aliases
-    expect(lightData["primary"]).toBe("#7852ee");
+    expect(lightData["primary"]).toBe("#6741e5");
     expect(lightData["background"]).toBe("#ffffff");
     expect(lightData["page-background"]).toBe("#f2f3f5");
     expect(lightData["foreground"]).toBe("#222222");
     expect(lightData["muted-foreground"]).toBe("#5c5c5c");
     expect(lightData["tag-background"]).toBe("#eeeafc");
-    expect(lightData["tag-foreground"]).toBe("#7852ee");
+    expect(lightData["tag-foreground"]).toBe("#6741e5");
     expect(lightData["tiddler-background"]).toBe("<<colour background>>");
     expect(lightData["tiddler-link-foreground"]).toBe("<<colour primary>>");
 
@@ -2095,7 +2094,7 @@ describe("Slipstream Plugin ($:/plugins/mblackman/slipstream)", () => {
     const origPalette = $tw.wiki.getTiddlerText("$:/palette");
     try {
       for (const [palTitle, expectedPrimary, expectedBg] of [
-        [lightTitle, "#7852ee", "#ffffff"],
+        [lightTitle, "#6741e5", "#ffffff"],
         [darkTitle, "#a882ff", "#1e1e1e"],
       ]) {
         $tw.wiki.addTiddler({ title: "$:/palette", text: palTitle });
@@ -2574,6 +2573,624 @@ describe("Slipstream Plugin ($:/plugins/mblackman/slipstream)", () => {
     expect(inspectorHtml).toContain("mn-inspector-tab-count");
     expect(inspectorHtml).toContain('id="mn-existing-fields-list"');
     expect(inspectorHtml).toContain("mn-field-suggestion-chip");
+  });
+
+  test("Wave 1 regressions: B1+C2 ObjectPropertyHeader renders present fields only under Slipstream layout", () => {
+    const origLayout = $tw.wiki.getTiddlerText("$:/layout");
+    $tw.wiki.addTiddler({
+      title: "Test Prop Note",
+      status: "Active",
+      priority: "High",
+      text: "Body text",
+    });
+
+    try {
+      $tw.wiki.addTiddler({
+        title: "$:/layout",
+        text: "$:/plugins/mblackman/slipstream/ui/Layout",
+      });
+      const slipstreamHtml = $tw.wiki.renderText(
+        "text/html",
+        "text/vnd.tiddlywiki",
+        "\\import [[$:/plugins/mblackman/slipstream/widgets/ui-primitives]]\n{{||$:/plugins/mblackman/slipstream/ui/ObjectPropertyHeader}}",
+        { variables: { currentTiddler: "Test Prop Note" } }
+      );
+      expect(slipstreamHtml).toContain("mn-object-prop-bar");
+      expect(slipstreamHtml).toContain("Active");
+      expect(slipstreamHtml).toContain("High");
+      expect(slipstreamHtml).not.toContain("mood:");
+
+      // Note without any property fields (or with empty/whitespace status): must render nothing (no empty box)
+      $tw.wiki.addTiddler({
+        title: "Test Plain Note",
+        text: "No status or property fields here",
+      });
+      $tw.wiki.addTiddler({
+        title: "Test Blank Status Note",
+        status: "   ",
+        text: "Whitespace-only status",
+      });
+      const plainHtml = $tw.wiki.renderText(
+        "text/html",
+        "text/vnd.tiddlywiki",
+        "\\import [[$:/plugins/mblackman/slipstream/widgets/ui-primitives]]\n{{||$:/plugins/mblackman/slipstream/ui/ObjectPropertyHeader}}",
+        { variables: { currentTiddler: "Test Plain Note" } }
+      );
+      expect(plainHtml.trim()).toBe("");
+      expect(plainHtml).not.toContain("mn-object-prop-bar");
+
+      const blankStatusHtml = $tw.wiki.renderText(
+        "text/html",
+        "text/vnd.tiddlywiki",
+        "\\import [[$:/plugins/mblackman/slipstream/widgets/ui-primitives]]\n{{||$:/plugins/mblackman/slipstream/ui/ObjectPropertyHeader}}",
+        { variables: { currentTiddler: "Test Blank Status Note" } }
+      );
+      expect(blankStatusHtml.trim()).toBe("");
+      expect(blankStatusHtml).not.toContain("mn-object-prop-bar");
+
+      // Switch away to default Vanilla layout: ObjectPropertyHeader must not render
+      $tw.wiki.addTiddler({
+        title: "$:/layout",
+        text: "$:/core/ui/PageTemplate",
+      });
+      const vanillaHtml = $tw.wiki.renderText(
+        "text/html",
+        "text/vnd.tiddlywiki",
+        "\\import [[$:/plugins/mblackman/slipstream/widgets/ui-primitives]]\n{{||$:/plugins/mblackman/slipstream/ui/ObjectPropertyHeader}}",
+        { variables: { currentTiddler: "Test Prop Note" } }
+      );
+      expect(vanillaHtml.trim()).toBe("");
+    } finally {
+      $tw.wiki.deleteTiddler("Test Prop Note");
+      $tw.wiki.deleteTiddler("Test Plain Note");
+      $tw.wiki.deleteTiddler("Test Blank Status Note");
+      if (origLayout) {
+        $tw.wiki.addTiddler({ title: "$:/layout", text: origLayout });
+      } else {
+        $tw.wiki.deleteTiddler("$:/layout");
+      }
+    }
+  });
+
+  test("Wave 1 regressions: B2 vector SVG icon procedures replace raw U+2715 and U+FF0B glyphs", () => {
+    const uiDir = path.join(PLUGIN_DIR, "ui");
+    const uiFiles = fs.readdirSync(uiDir).filter((f) => f.endsWith(".tid")).map((f) => path.join(uiDir, f));
+    uiFiles.push(path.join(PLUGIN_DIR, "settings.tid"));
+
+    for (const filePath of uiFiles) {
+      const content = fs.readFileSync(filePath, "utf8");
+      expect(content).not.toContain("\u2715");
+      expect(content).not.toContain("\uFF0B");
+    }
+
+    const primitives = fs.readFileSync(path.join(PLUGIN_DIR, "widgets/ui-primitives.tid"), "utf8");
+    expect(primitives).toContain("\\procedure ss-icon-close");
+    expect(primitives).toContain("\\procedure ss-icon-plus");
+    expect(primitives).toContain("\\procedure ss-icon-arrow-up");
+    expect(primitives).toContain("\\procedure ss-icon-arrow-down");
+  });
+
+  test("Wave 1 regressions: B3 primary button cascade order, B6 file-input/tag-manager scoping, and Welcome version", () => {
+    const css = fs.readFileSync(path.join(PLUGIN_DIR, "styles/core.css"), "utf8");
+
+    const pillBtnIdx = css.indexOf("\n.mn-pill-btn {");
+    const primaryBtnIdx = css.indexOf(".mn-app-shell .mn-btn-primary,");
+    expect(pillBtnIdx).toBeGreaterThan(-1);
+    expect(primaryBtnIdx).toBeGreaterThan(pillBtnIdx);
+    expect(css).toMatch(/\.mn-app-shell \.mn-btn-primary,\s*\.mn-app-shell \.mn-pill-btn\.mn-btn-primary\s*\{[^}]*--mn-accent-solid[^}]*--suite-fg-on-accent/s);
+
+    // B6: Welcome version synced across plugin.info, package.json, and Welcome to Slipstream
+    const welcome = fs.readFileSync(path.join(ROOT_DIR, "demo/tiddlers/Welcome to Slipstream.tid"), "utf8");
+    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, "package.json"), "utf8"));
+    const pluginInfo = JSON.parse(fs.readFileSync(path.join(PLUGIN_DIR, "plugin.info"), "utf8"));
+    expect(pkg.version).toBe("1.1.0");
+    expect(pluginInfo.version).toBe("1.1.0");
+    expect(welcome).toMatch(/^version:\s*1\.1\.0$/m);
+    expect(css).toMatch(/\.tc-file-input-wrapper\s*\{[^}]*flex:\s*0 0 auto !important/s);
+    expect(css).toMatch(/\.mn-app-shell \.mn-sidebar-tabs-section \.tc-sidebar-tabs-more button\[aria-label="tag manager"\]/);
+  });
+
+  test("Wave 1 regressions: B4 $ss.card avoids standalone self-links and demo/docs have zero reversed pretty links", () => {
+    // Standalone card where currentTiddler == storyTiddler should not emit a self-link
+    const standaloneHtml = $tw.wiki.renderText(
+      "text/html",
+      "text/vnd.tiddlywiki",
+      "\\import [[$:/plugins/mblackman/slipstream/widgets/ui-primitives]]\n<$ss.card>Card body</$ss.card>",
+      { variables: { currentTiddler: "Welcome to Slipstream", storyTiddler: "Welcome to Slipstream" } }
+    );
+    expect(standaloneHtml).toContain("Card body");
+    expect(standaloneHtml).not.toContain('class="tc-tiddlylink');
+
+    // Inside a list where currentTiddler != storyTiddler, auto header links to currentTiddler
+    const listItemHtml = $tw.wiki.renderText(
+      "text/html",
+      "text/vnd.tiddlywiki",
+      "\\import [[$:/plugins/mblackman/slipstream/widgets/ui-primitives]]\n<$ss.card>List item body</$ss.card>",
+      { variables: { currentTiddler: "Knowledge Base", storyTiddler: "Welcome to Slipstream" } }
+    );
+    expect(listItemHtml).toContain("mn-card-title");
+    expect(listItemHtml).toContain('href="#Knowledge%20Base"');
+    expect(listItemHtml).toContain("Index");
+
+    // Verify zero reversed [[Target|Label]] pretty links in demo/tiddlers and plugin docs
+    const checkDirs = [
+      path.join(ROOT_DIR, "demo", "tiddlers"),
+      path.join(PLUGIN_DIR, "docs"),
+    ];
+    const reversedLinkErrors = [];
+    for (const dir of checkDirs) {
+      for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".tid"))) {
+        const content = fs.readFileSync(path.join(dir, file), "utf8");
+        const matches = content.matchAll(/\[\[([^|\]]+)\|([^\]]+)\]\]/g);
+        for (const m of matches) {
+          const left = m[1].trim();
+          const right = m[2].trim();
+          // If right is NOT a tiddler/shadow/URL, but left IS an existing tiddler/shadow, it is reversed
+          const rightExists = !!($tw.wiki.tiddlerExists(right) || $tw.wiki.isShadowTiddler(right) || /^https?:\/\//.test(right) || right.startsWith("$:/"));
+          const leftExists = !!($tw.wiki.tiddlerExists(left) || $tw.wiki.isShadowTiddler(left));
+          if (!rightExists && leftExists) {
+            reversedLinkErrors.push(`${file}: [[${left}|${right}]]`);
+          }
+        }
+      }
+    }
+    expect(reversedLinkErrors).toEqual([]);
+  });
+
+  test("Wave 1 regressions: B5 TopBar .snippet strips pragmas, widgets, macros, transclusions, and wikilinks", () => {
+    $tw.wiki.addTiddler({
+      title: "Snippet Test Note",
+      text: [
+        "\\whitespace trim",
+        "\\procedure helper() hi",
+        "<$ss.hero title=\"Banner\">",
+        "</$ss.hero>",
+        "Read [[the guide|Welcome to Slipstream]] and [[Knowledge Base]] with <<helper>> and {{OtherNote}}.",
+      ].join("\n"),
+    });
+
+    try {
+      const rendered = $tw.wiki
+        .renderText(
+          "text/plain",
+          "text/vnd.tiddlywiki",
+          "\\import [[$:/plugins/mblackman/slipstream/ui/TopBar]]\n<$text text={{{ [.snippet[Snippet Test Note]] }}}/>"
+        )
+        .trim();
+
+      expect(rendered).toContain("Read the guide and Knowledge Base");
+      expect(rendered).not.toContain("\\whitespace");
+      expect(rendered).not.toContain("\\procedure");
+      expect(rendered).not.toContain("<$ss.hero");
+      expect(rendered).not.toContain("<<helper>>");
+      expect(rendered).not.toContain("{{OtherNote}}");
+      expect(rendered).not.toContain("[[");
+    } finally {
+      $tw.wiki.deleteTiddler("Snippet Test Note");
+    }
+  });
+
+  test("Wave 1 regressions: J1 fade.js reveals synchronously when duration <= 0 and sets scrollRestoration in constructor", () => {
+    const fadeSrc = fs.readFileSync(path.join(PLUGIN_DIR, "storyviews/fade.js"), "utf8");
+    const ctorIdx = fadeSrc.indexOf("var FadeStoryView = function");
+    const scrollRestIdx = fadeSrc.indexOf('history.scrollRestoration = "manual"');
+    expect(ctorIdx).toBeGreaterThan(-1);
+    expect(scrollRestIdx).toBeGreaterThan(ctorIdx);
+
+    const views = {};
+    $tw.modules.applyMethods("storyview", views);
+    const FadeStoryView = views.fade;
+    FadeStoryView.clearSavedPositions();
+
+    const origAnimDuration = $tw.wiki.getTiddlerText("$:/config/AnimationDuration");
+    const origWindow = global.window;
+    const origSandboxWindow = $tw.utils.sandbox ? $tw.utils.sandbox.window : undefined;
+    let currentScrollY = 0;
+    const mockWindow = {
+      get pageYOffset() { return currentScrollY; },
+      scrollTo: jest.fn((opts) => {
+        currentScrollY = typeof opts === "object" ? opts.top : opts;
+      }),
+      addEventListener: jest.fn(),
+    };
+    global.window = mockWindow;
+    if ($tw.utils.sandbox) $tw.utils.sandbox.window = mockWindow;
+
+    try {
+      $tw.wiki.addTiddler({ title: "$:/config/AnimationDuration", text: "0" });
+      $tw.wiki.setTiddlerData("$:/HistoryList", [{ title: "Note A" }, { title: "Note B" }], { "current-tiddler": "Note B" });
+
+      const makeNode = () => {
+        const styles = { display: "none" };
+        return {
+          nodeType: 1,
+          style: {
+            get display() { return styles.display; },
+            set display(v) { styles.display = v; },
+            removeProperty: (p) => { delete styles[p]; },
+            setProperty: (p, v) => { styles[p] = v; },
+          },
+          className: "",
+        };
+      };
+      const nodeA = makeNode();
+      const nodeB = makeNode();
+      const removeB = jest.fn();
+
+      const lw = {
+        wiki: $tw.wiki,
+        historyTitle: "$:/HistoryList",
+        children: [
+          { parseTreeNode: { itemTitle: "Note A" }, findFirstDomNode: () => nodeA, previousSibling: () => null, nextSibling: () => lw.children[1], removeChildDomNodes: jest.fn() },
+          { parseTreeNode: { itemTitle: "Note B" }, findFirstDomNode: () => nodeB, previousSibling: () => lw.children[0], nextSibling: () => null, removeChildDomNodes: removeB },
+        ],
+        findListItem: (s, t) => (t === "Note A" ? 0 : t === "Note B" ? 1 : undefined),
+      };
+
+      const sv = new FadeStoryView(lw);
+      FadeStoryView.setSavedPosition("Note A", 320);
+      expect(nodeB.style.display).toBe("block");
+      expect(nodeA.style.display).toBe("none");
+
+      // Closing active Note B with duration === 0 synchronously removes B, reveals A, and restores A's scroll
+      sv.remove(lw.children[1]);
+      expect(removeB).toHaveBeenCalledTimes(1);
+      expect(nodeA.style.display).toBe("block");
+      expect(sv.currentTiddlerTitle).toBe("Note A");
+      expect(currentScrollY).toBe(320);
+    } finally {
+      if (origAnimDuration !== undefined) {
+        $tw.wiki.addTiddler({ title: "$:/config/AnimationDuration", text: origAnimDuration });
+      } else {
+        $tw.wiki.deleteTiddler("$:/config/AnimationDuration");
+      }
+      global.window = origWindow;
+      if ($tw.utils.sandbox) $tw.utils.sandbox.window = origSandboxWindow;
+      FadeStoryView.clearSavedPositions();
+    }
+  });
+
+  test("Wave 1 regressions: W1/W2 WCAG AA contrast on SlipstreamLight & SlipstreamDark and RFC-M1 mobile safe-area/box-sizing", () => {
+    const css = fs.readFileSync(path.join(PLUGIN_DIR, "styles/core.css"), "utf8");
+
+    // C1: html:has(.mn-app-shell) used instead of bare :root
+    expect(css).toContain("html:has(.mn-app-shell)");
+    expect(css).not.toMatch(/(^|\n)\s*:root\s*\{/);
+
+    // W2: --suite-border-control applied to controls
+    expect(css).toContain("var(--suite-border-control");
+
+    // RFC-M1: box-sizing: border-box on mobile bottom bar and topbar; safe-area inset on mobile panel-left
+    expect(css).toMatch(/\.mn-topbar\s*\{[^}]*box-sizing:\s*border-box/s);
+    expect(css).toMatch(/\.mn-mobile-bottombar\s*\{[^}]*box-sizing:\s*border-box/s);
+    expect(css).toMatch(/\.mn-panel-left\s*\{[^}]*bottom:\s*calc\(var\(--mn-bottombar-height\)[^)]*env\(safe-area-inset-bottom/s);
+
+    // W1: WCAG 2.1 AA contrast >= 4.5:1 for key palette pairs
+    function hexToLum(hex) {
+      const h = hex.replace("#", "");
+      const [r, g, b] = [0, 2, 4].map((i) => {
+        const c = parseInt(h.slice(i, i + 2), 16) / 255;
+        return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+    function contrast(hex1, hex2) {
+      const l1 = hexToLum(hex1);
+      const l2 = hexToLum(hex2);
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    }
+
+    function resolveHex(data, key) {
+      let val = data[key];
+      let guard = 0;
+      while (typeof val === "string" && val.startsWith("<<colour ") && guard < 10) {
+        const ref = val.slice(9, -2).trim();
+        val = data[ref];
+        guard++;
+      }
+      return val;
+    }
+
+    const lightData = $tw.wiki.getTiddlerData("$:/plugins/mblackman/slipstream/palettes/SlipstreamLight");
+    const darkData = $tw.wiki.getTiddlerData("$:/plugins/mblackman/slipstream/palettes/SlipstreamDark");
+
+    const lightPairs = [
+      ["foreground", "background"],
+      ["primary", "background"],
+      ["tag-foreground", "tag-background"],
+      ["muted-foreground", "background"],
+      ["sidebar-muted-foreground", "page-background"],
+      ["tiddler-controls-foreground", "background"],
+      ["very-muted-foreground", "background"],
+      ["code-foreground", "code-background"],
+    ];
+    for (const [fg, bg] of lightPairs) {
+      expect(contrast(resolveHex(lightData, fg), resolveHex(lightData, bg))).toBeGreaterThanOrEqual(4.5);
+    }
+
+    const darkPairs = [
+      ["foreground", "background"],
+      ["primary", "background"],
+      ["tag-foreground", "tag-background"],
+      ["muted-foreground", "background"],
+      ["sidebar-muted-foreground", "page-background"],
+      ["tiddler-controls-foreground", "background"],
+      ["very-muted-foreground", "background"],
+      ["code-foreground", "code-background"],
+    ];
+    for (const [fg, bg] of darkPairs) {
+      expect(contrast(resolveHex(darkData, fg), resolveHex(darkData, bg))).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  test("Wave 3 regressions: Extension Slots (TopBar, InspectorTab v2) and Unified Command Palette (> / : preserving >[filter])", () => {
+    // 1. All 10 built-in $:/tags/Slipstream/Command shadow tiddlers registered
+    const commands = $tw.wiki.filterTiddlers("[all[shadows+tiddlers]tag[$:/tags/Slipstream/Command]]");
+    expect(commands.length).toBeGreaterThanOrEqual(10);
+
+    // 2. TopBar extension slot renders custom $:/tags/Slipstream/TopBar button
+    $tw.wiki.addTiddler({
+      title: "$:/test/topbar-slot-btn",
+      tags: "$:/tags/Slipstream/TopBar",
+      "ss-slot": "right",
+      text: '<button class="test-custom-slot-btn">Custom</button>',
+    });
+    // 3. Command palette mode (`> zen`) matches Toggle Focus / Zen Mode; `>[tag[Wide]]` stays filter mode
+    $tw.wiki.addTiddler({ title: "$:/info/browser/window/system/main/client/width", text: "1440" });
+    $tw.wiki.addTiddler({ title: "$:/state/slipstream/search-open", text: "yes" });
+    $tw.wiki.addTiddler({ title: "$:/temp/volatile/slipstream/global-search", text: "> zen" });
+    const cmdHtml = $tw.wiki.renderTiddler("text/html", "$:/plugins/mblackman/slipstream/ui/TopBar");
+    expect(cmdHtml).toContain("test-custom-slot-btn");
+    expect(cmdHtml).toContain("mn-command-row");
+    expect(cmdHtml).toContain("Zen");
+
+    $tw.wiki.addTiddler({ title: "$:/temp/volatile/slipstream/global-search", text: ">[tag[Wide]]" });
+    const filterHtml = $tw.wiki.renderTiddler("text/html", "$:/plugins/mblackman/slipstream/ui/TopBar");
+    expect(filterHtml).toContain("Knowledge Base");
+    expect(filterHtml).not.toContain("mn-command-row");
+
+    // 4. InspectorTab v2 with ss-count-filter and condition
+    $tw.wiki.addTiddler({ title: "$:/StoryList", list: ["Welcome to Slipstream"] });
+    $tw.wiki.addTiddler({ title: "$:/HistoryList", "current-tiddler": "Welcome to Slipstream" });
+    $tw.wiki.addTiddler({
+      title: "$:/test/inspector-tab",
+      tags: "$:/tags/Slipstream/InspectorTab",
+      caption: "CustomTab",
+      "ss-count-filter": "[all[tiddlers]tag[Wide]count[]]",
+      text: '<div class="test-custom-inspector-body">Inspector Body</div>',
+    });
+    $tw.wiki.addTiddler({ title: "$:/state/slipstream/inspector-tab", text: "$:/test/inspector-tab" });
+    const inspHtml = $tw.wiki.renderTiddler("text/html", "$:/plugins/mblackman/slipstream/ui/RightInspector");
+    expect(inspHtml).toContain("CustomTab");
+    expect(inspHtml).toContain("test-custom-inspector-body");
+
+    // Cleanup
+    $tw.wiki.deleteTiddler("$:/test/topbar-slot-btn");
+    $tw.wiki.deleteTiddler("$:/test/inspector-tab");
+    $tw.wiki.deleteTiddler("$:/state/slipstream/search-open");
+    $tw.wiki.deleteTiddler("$:/temp/volatile/slipstream/global-search");
+    $tw.wiki.deleteTiddler("$:/state/slipstream/inspector-tab");
+  });
+
+  test("Wave 3 regressions: UI Primitives v2 ($ss.callout, $ss.collapse, $ss.stat-row/$ss.stat, $ss.tabs, typed $ss.prop-pill)", () => {
+    $tw.wiki.addTiddler({
+      title: "Typed Prop Demo",
+      status: "Active",
+      "due-date": "2026-12-01",
+      done: "yes",
+      tags: "Project Focus",
+      text: "Body",
+    });
+
+    try {
+      const html = $tw.wiki.renderText(
+        "text/html",
+        "text/vnd.tiddlywiki",
+        [
+          "\\import [[$:/plugins/mblackman/slipstream/widgets/ui-primitives]]",
+          '<$ss.callout variant="tip" title="Pro Tip">Use shortcuts.</$ss.callout>',
+          '<$ss.collapse title="Details">Hidden info</$ss.collapse>',
+          '<$ss.stat-row><$ss.stat label="Notes" value="42" delta="+5" trend="up"/></$ss.stat-row>',
+          '<$ss.tabs tabs="One Two" default="One"><$fill $name="One">Tab 1</$fill><$fill $name="Two">Tab 2</$fill></$ss.tabs>',
+          '<$ss.progress label="Goal" value="75" variant="success"/>',
+          '<$ss.prop-pill field="status" type="status"/>',
+          '<$ss.prop-pill field="due-date" type="date"/>',
+          '<$ss.prop-pill field="done" type="checkbox"/>',
+        ].join("\n"),
+        { variables: { currentTiddler: "Typed Prop Demo", storyTiddler: "Typed Prop Demo" } }
+      );
+
+      expect(html).toContain("mn-callout--tip");
+      expect(html).toContain("Pro Tip");
+      expect(html).toContain("mn-collapse");
+      expect(html).toContain("mn-stat-row");
+      expect(html).toContain("mn-stat-value");
+      expect(html).toContain("mn-tabs");
+      expect(html).toContain('role="progressbar"');
+      expect(html).toContain('aria-valuenow="75"');
+      expect(html).toContain("mn-progress--success");
+      expect(html).toContain('data-status-tone="info"');
+      expect(html).toContain('type="date"');
+      expect(html).toContain('type="checkbox"');
+    } finally {
+      $tw.wiki.deleteTiddler("Typed Prop Demo");
+    }
+  });
+
+  test("Wave 3 regressions: Scrollspy, Zen Mode layout wiring, ShortcutModal, and Back/Forward history", () => {
+    // 1. Scrollspy shadow module registered & Outline emits data-heading-idx
+    expect($tw.wiki.isShadowTiddler("$:/plugins/mblackman/slipstream/startup/scrollspy.js")).toBe(true);
+    $tw.wiki.addTiddler({ title: "$:/StoryList", list: ["Writing & Typography"] });
+    $tw.wiki.addTiddler({ title: "$:/HistoryList", "current-tiddler": "Writing & Typography" });
+    $tw.wiki.addTiddler({ title: "$:/state/slipstream/inspector-tab", text: "Outline" });
+    const outlineHtml = $tw.wiki.renderTiddler("text/html", "$:/plugins/mblackman/slipstream/ui/RightInspector");
+    expect(outlineHtml).toContain("data-heading-idx=");
+
+    // 2. Zen Mode classes & exit pill + ShortcutModal wired in Layout.tid
+    $tw.wiki.addTiddler({ title: "$:/info/browser/window/system/main/client/width", text: "1440" });
+    $tw.wiki.addTiddler({ title: "$:/state/slipstream/zen-mode", text: "yes" });
+    $tw.wiki.addTiddler({ title: "$:/state/slipstream/shortcut-modal", text: "yes" });
+    const layoutHtml = $tw.wiki.renderTiddler("text/html", "$:/plugins/mblackman/slipstream/ui/Layout");
+    expect(layoutHtml).toContain("mn-zen-mode");
+    expect(layoutHtml).toContain("mn-zen-exit-pill");
+    expect(layoutHtml).toContain("mn-shortcut-modal");
+    expect(layoutHtml).toContain('aria-modal="true"');
+
+    // 3. CSS z-index contract for Wave 3 overlays
+    const css = fs.readFileSync(path.join(PLUGIN_DIR, "styles/core.css"), "utf8");
+    expect(css).toMatch(/\.mn-zen-exit-pill\s*\{[^}]*z-index:\s*430/s);
+    expect(css).toMatch(/\.mn-shortcut-backdrop\s*\{[^}]*z-index:\s*520/s);
+    expect(css).toMatch(/\.mn-shortcut-modal\s*\{[^}]*z-index:\s*520/s);
+
+    // Cleanup
+    $tw.wiki.deleteTiddler("$:/state/slipstream/zen-mode");
+    $tw.wiki.deleteTiddler("$:/state/slipstream/shortcut-modal");
+    $tw.wiki.deleteTiddler("$:/state/slipstream/inspector-tab");
+  });
+
+  test("Wave 4 regressions: Mobile thumb-zone search sheet, two-tier BottomBar, PillStrip auto-hide, and MobileEditorBar", () => {
+    expect($tw.wiki.isShadowTiddler("$:/plugins/mblackman/slipstream/startup/mobile-sheets.js")).toBe(true);
+    expect($tw.wiki.isShadowTiddler("$:/plugins/mblackman/slipstream/startup/mobile-keyboard.js")).toBe(true);
+    expect($tw.wiki.isShadowTiddler("$:/plugins/mblackman/slipstream/ui/MobileEditorBar")).toBe(true);
+
+    const mobileBarTid = fs.readFileSync(path.join(PLUGIN_DIR, "ui/MobileBar.tid"), "utf8");
+    expect(mobileBarTid).not.toContain("\\define ");
+
+    // 1. Mobile thumb-zone search sheet renders inside MobileBar (not duplicated in TopBar)
+    $tw.wiki.addTiddler({ title: "$:/info/browser/window/system/main/client/width", text: "390" });
+    $tw.wiki.addTiddler({ title: "$:/StoryList", list: ["Welcome to Slipstream"] });
+    $tw.wiki.addTiddler({ title: "$:/HistoryList", "current-tiddler": "Welcome to Slipstream" });
+    $tw.wiki.addTiddler({ title: "$:/state/slipstream/mobile-search", text: "open" });
+
+    const mobileBarSearchHtml = $tw.wiki.renderTiddler("text/html", "$:/plugins/mblackman/slipstream/ui/MobileBar");
+    expect(mobileBarSearchHtml).toContain('id="mn-mobile-search-sheet"');
+    expect(mobileBarSearchHtml).toContain("mn-mobile-search-input-bar");
+
+    const topBarMobileHtml = $tw.wiki.renderTiddler("text/html", "$:/plugins/mblackman/slipstream/ui/TopBar");
+    expect(topBarMobileHtml).not.toContain("mn-topbar-mobile-search");
+    $tw.wiki.deleteTiddler("$:/state/slipstream/mobile-search");
+
+    // 2. Two-tier $:/tags/Slipstream/BottomBar: max 1 ss-placement=bar on bar, others in More sheet
+    $tw.wiki.addTiddler({
+      title: "$:/test/bottom-bar-primary",
+      tags: "$:/tags/Slipstream/BottomBar",
+      "ss-placement": "bar",
+      text: '<button class="test-bar-slot-1">Bar1</button>',
+    });
+    $tw.wiki.addTiddler({
+      title: "$:/test/bottom-bar-overflow",
+      tags: "$:/tags/Slipstream/BottomBar",
+      "ss-placement": "bar",
+      text: '<button class="test-bar-slot-2">Bar2</button>',
+    });
+    $tw.wiki.addTiddler({ title: "$:/state/slipstream/mobile-action-sheet", text: "open" });
+    const barWithSlotsHtml = $tw.wiki.renderTiddler("text/html", "$:/plugins/mblackman/slipstream/ui/MobileBar");
+    expect(barWithSlotsHtml).toContain("mn-mobile-bar-slot-item");
+    expect(barWithSlotsHtml).toContain("test-bar-slot-1");
+    expect(barWithSlotsHtml).toContain("mn-sheet-quick-shortcuts");
+    expect(barWithSlotsHtml).toContain("test-bar-slot-2");
+    $tw.wiki.deleteTiddler("$:/test/bottom-bar-primary");
+    $tw.wiki.deleteTiddler("$:/test/bottom-bar-overflow");
+    $tw.wiki.deleteTiddler("$:/state/slipstream/mobile-action-sheet");
+
+    // 3. MobilePillStrip auto-hides on <= 1 open tiddler, shows active-only SVG close on >= 2
+    const pillSingleHtml = $tw.wiki.renderTiddler("text/html", "$:/plugins/mblackman/slipstream/ui/MobilePillStrip");
+    expect(pillSingleHtml).not.toContain("mn-mobile-pill-strip");
+
+    $tw.wiki.addTiddler({ title: "$:/StoryList", list: ["Welcome to Slipstream", "Knowledge Base"] });
+    const pillMultiHtml = $tw.wiki.renderTiddler("text/html", "$:/plugins/mblackman/slipstream/ui/MobilePillStrip");
+    expect(pillMultiHtml).toContain("mn-mobile-pill-strip");
+    expect(pillMultiHtml).toContain('data-story-title="Welcome to Slipstream"');
+    const closeBtnCount = (pillMultiHtml.match(/mn-mobile-tab-close/g) || []).length;
+    expect(closeBtnCount).toBe(1);
+
+    // 4. MobileEditorBar renders toolbar only when editing a draft on mobile
+    const editorReadingHtml = $tw.wiki.renderTiddler("text/html", "$:/plugins/mblackman/slipstream/ui/MobileEditorBar");
+    expect(editorReadingHtml.trim()).toBe("");
+
+    $tw.wiki.addTiddler({
+      title: "Draft of 'Welcome to Slipstream'",
+      "draft.of": "Welcome to Slipstream",
+      "draft.title": "Welcome to Slipstream",
+      text: "Draft content",
+    });
+    $tw.wiki.addTiddler({ title: "$:/StoryList", list: ["Draft of 'Welcome to Slipstream'"] });
+    $tw.wiki.addTiddler({ title: "$:/HistoryList", "current-tiddler": "Draft of 'Welcome to Slipstream'" });
+    const editorDraftHtml = $tw.wiki.renderTiddler("text/html", "$:/plugins/mblackman/slipstream/ui/MobileEditorBar");
+    expect(editorDraftHtml).toContain('role="toolbar"');
+    expect(editorDraftHtml).toContain("mn-mobile-editor-bar");
+    expect(editorDraftHtml).toContain('data-mn-ed-action="bold"');
+    expect(editorDraftHtml).toContain('data-mn-ed-action="checklist"');
+    expect(editorDraftHtml).toContain('data-mn-ed-action="dismiss"');
+
+    // 5. CSS z-index: 490 and bottombar auto-hide on .mn-kb-open
+    const css = fs.readFileSync(path.join(PLUGIN_DIR, "styles/core.css"), "utf8");
+    expect(css).toMatch(/\.mn-mobile-editor-bar\s*\{[^}]*z-index:\s*490/s);
+    expect(css).toMatch(/\.mn-kb-open \.mn-mobile-bottombar\s*\{[^}]*translateY\(110%\)/s);
+
+    $tw.wiki.deleteTiddler("Draft of 'Welcome to Slipstream'");
+  });
+
+  test("Wave 5 regressions: Split View, Desktop Tab Bar, Hover Link Preview, and Edge-Safe Mobile Gestures", () => {
+    // 1. All Wave 5 shadow tiddlers registered
+    for (const title of [
+      "$:/plugins/mblackman/slipstream/ui/SplitPane",
+      "$:/plugins/mblackman/slipstream/ui/DesktopTabBar",
+      "$:/plugins/mblackman/slipstream/ui/LinkPreviewPopover",
+      "$:/plugins/mblackman/slipstream/startup/link-preview.js",
+      "$:/plugins/mblackman/slipstream/startup/mobile-gestures.js",
+    ]) {
+      expect($tw.wiki.isShadowTiddler(title)).toBe(true);
+    }
+
+    // 2. Split View: renders at >= 1200px when $:/state/slipstream/split-tiddler is set, collapses < 1200px
+    $tw.wiki.addTiddler({ title: "$:/info/browser/window/system/main/client/width", text: "1440" });
+    $tw.wiki.addTiddler({ title: "$:/StoryList", list: ["Welcome to Slipstream", "Knowledge Base"] });
+    $tw.wiki.addTiddler({ title: "$:/HistoryList", "current-tiddler": "Welcome to Slipstream" });
+    $tw.wiki.addTiddler({ title: "$:/state/slipstream/split-tiddler", text: "Knowledge Base" });
+
+    const splitDesktopHtml = $tw.wiki.renderTiddler("text/html", "$:/plugins/mblackman/slipstream/ui/Layout");
+    expect(splitDesktopHtml).toContain("mn-split-active");
+    expect(splitDesktopHtml).toContain("mn-split-pane");
+    expect(splitDesktopHtml).toContain('data-side="split"');
+
+    $tw.wiki.addTiddler({ title: "$:/info/browser/window/system/main/client/width", text: "1100" });
+    const splitNarrowHtml = $tw.wiki.renderTiddler("text/html", "$:/plugins/mblackman/slipstream/ui/Layout");
+    expect(splitNarrowHtml).not.toContain("mn-split-active");
+    $tw.wiki.deleteTiddler("$:/state/slipstream/split-tiddler");
+
+    // 3. Desktop Tab Bar: auto mode shows when LeftNav collapsed, hides when LeftNav open
+    $tw.wiki.addTiddler({ title: "$:/info/browser/window/system/main/client/width", text: "1440" });
+    $tw.wiki.addTiddler({ title: "$:/state/slipstream/left-panel", text: "yes" });
+    const tabBarHiddenHtml = $tw.wiki.renderTiddler("text/html", "$:/plugins/mblackman/slipstream/ui/DesktopTabBar");
+    expect(tabBarHiddenHtml).not.toContain("mn-desktop-tabbar");
+
+    $tw.wiki.addTiddler({ title: "$:/state/slipstream/left-panel", text: "no" });
+    const tabBarShownHtml = $tw.wiki.renderTiddler("text/html", "$:/plugins/mblackman/slipstream/ui/DesktopTabBar");
+    expect(tabBarShownHtml).toContain("mn-desktop-tabbar");
+    expect(tabBarShownHtml).toContain("Welcome to Slipstream");
+    $tw.wiki.deleteTiddler("$:/state/slipstream/left-panel");
+
+    // 4. Hover Link Preview Popover: renders with tv-wikilinks="no" and Split View button
+    const previewTidSrc = fs.readFileSync(path.join(PLUGIN_DIR, "ui/LinkPreviewPopover.tid"), "utf8");
+    expect(previewTidSrc).toContain('tv-wikilinks="no"');
+    $tw.wiki.addTiddler({ title: "$:/temp/volatile/slipstream/hover-preview", text: "Writing & Typography" });
+    const previewHtml = $tw.wiki.renderTiddler("text/html", "$:/plugins/mblackman/slipstream/ui/LinkPreviewPopover");
+    expect(previewHtml).toContain("mn-link-preview-popover");
+    expect(previewHtml).toContain("Writing &amp; Typography");
+    $tw.wiki.deleteTiddler("$:/temp/volatile/slipstream/hover-preview");
+
+    // 5. Mobile Gestures edge dead-zone <= 28px & PullAction catcher in Layout.tid + CSS z-index contract
+    const gesturesSrc = fs.readFileSync(path.join(PLUGIN_DIR, "startup/mobile-gestures.js"), "utf8");
+    expect(gesturesSrc).toContain("28");
+    expect(gesturesSrc).toContain("tm-slipstream-pull-action");
+    const layoutSrc = fs.readFileSync(path.join(PLUGIN_DIR, "ui/Layout.tid"), "utf8");
+    expect(layoutSrc).toContain("$tm-slipstream-pull-action=");
+    const css = fs.readFileSync(path.join(PLUGIN_DIR, "styles/core.css"), "utf8");
+    expect(css).toMatch(/\.mn-pull-search-indicator\s*\{[^}]*z-index:\s*405/s);
+    expect(css).toMatch(/\.mn-link-preview-popover\s*\{[^}]*z-index:\s*465/s);
+    expect(css).toContain("--mn-tabbar-height");
+    expect(css).toContain("--mn-split-ratio");
   });
 });
 

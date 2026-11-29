@@ -1,7 +1,7 @@
 {
   "name": "tiddlywiki-slipstream",
-  "version": "0.9.1",
-  "description": "Slipstream — A modern, generic 3-column desktop and mobile Zoomin layout theme and UI primitive toolkit for TiddlyWiki v5.4.0+",
+  "version": "1.1.0",
+  "description": "Slipstream - A modern, generic 3-column desktop and mobile layout theme and UI primitive toolkit for TiddlyWiki v5.4.0+",
   "main": "npm run build-all",
   "scripts": {
     "dev": "node scripts/dev.js",
@@ -14,11 +14,20 @@
     "build-plugin": "node scripts/build-plugin.js",
     "build-demo": "cross-env TIDDLYWIKI_PLUGIN_PATH=plugins tiddlywiki demo --output build --build index",
     "build-library": "cross-env TIDDLYWIKI_PLUGIN_PATH=plugins tiddlywiki demo --output build/library --build library",
-    "test": "jest --forceExit"
+    "test": "jest --forceExit",
+    "test:e2e": "playwright test",
+    "test:e2e:update": "playwright test --update-snapshots"
   },
   "author": "Matt Blackman",
   "license": "MIT",
+  "jest": {
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "/tests/e2e/"
+    ]
+  },
   "devDependencies": {
+    "@playwright/test": "^1.59.1",
     "cross-env": "^10.1.0",
     "esbuild": "^0.28.2",
     "jest": "^30.5.2",
