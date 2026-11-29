@@ -1214,6 +1214,9 @@ describe("Slipstream Plugin ($:/plugins/mblackman/slipstream)", () => {
     expect(barHtml).toContain("mn-pinned-title-btn");
     expect(barHtml).toContain("PinnedBarNote");
     expect(barHtml).toContain("Showcase");
+    expect(barHtml).toContain("mn-split-toggle-btn");
+    expect(barHtml).toContain("mn-zen-toggle-btn");
+    expect(barHtml).toContain('aria-label="Toggle Zen Mode"');
     expect(barHtml).toContain("mn-pin-btn");
     expect(barHtml).toContain("tc-tiddler-controls");
 
@@ -3036,11 +3039,24 @@ describe("Slipstream Plugin ($:/plugins/mblackman/slipstream)", () => {
     expect(layoutHtml).toContain("mn-shortcut-modal");
     expect(layoutHtml).toContain('aria-modal="true"');
 
-    // 3. CSS z-index contract for Wave 3 overlays
+    // Mobile Zen Mode must not keep main content inert even if drawer state was open
+    $tw.wiki.addTiddler({ title: "$:/info/browser/window/system/main/client/width", text: "390" });
+    $tw.wiki.addTiddler({ title: "$:/state/slipstream/left-panel", text: "yes" });
+    const mobileZenLayoutHtml = $tw.wiki.renderTiddler("text/html", "$:/plugins/mblackman/slipstream/ui/Layout");
+    expect(mobileZenLayoutHtml).not.toMatch(/id="mn-main-content"[^>]*\binert\b/);
+    $tw.wiki.deleteTiddler("$:/state/slipstream/left-panel");
+    $tw.wiki.addTiddler({ title: "$:/info/browser/window/system/main/client/width", text: "1440" });
+
+    // 3. CSS z-index and grid layout contract for Wave 3 overlays & Zen Mode
     const css = fs.readFileSync(path.join(PLUGIN_DIR, "styles/core.css"), "utf8");
     expect(css).toMatch(/\.mn-zen-exit-pill\s*\{[^}]*z-index:\s*430/s);
     expect(css).toMatch(/\.mn-shortcut-backdrop\s*\{[^}]*z-index:\s*520/s);
     expect(css).toMatch(/\.mn-shortcut-modal\s*\{[^}]*z-index:\s*520/s);
+    expect(css).toMatch(/\.mn-app-shell\.mn-zen-mode\s+\.mn-workspace-grid\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s*!important/s);
+    expect(css).toMatch(/\.mn-app-shell\.mn-zen-mode\s+\.mn-story-container[^{]*\{[^}]*grid-column:\s*1\s*\/\s*-1/s);
+    expect(css).toMatch(/\.mn-app-shell\.mn-zen-mode\s+\.mn-mobile-pill-strip/);
+    expect(css).toMatch(/\.mn-app-shell\.mn-zen-mode\s+\.mn-mobile-bottombar/);
+    expect(css).toMatch(/\.mn-app-shell\.mn-zen-mode\s+\.mn-mobile-drawer-backdrop/);
 
     // Cleanup
     $tw.wiki.deleteTiddler("$:/state/slipstream/zen-mode");

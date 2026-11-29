@@ -171,6 +171,16 @@ test.describe("Slipstream Desktop 1440px Workspace", () => {
 		});
 		await waitForTwoFrames(page);
 		await expect(page.locator(".mn-app-shell")).toHaveClass(/mn-zen-mode/);
+		await expect(page.locator(".mn-topbar")).toBeHidden();
+		await expect(page.locator(".mn-panel-left")).toBeHidden();
+		await expect(page.locator(".mn-panel-right")).toBeHidden();
+		const zenStoryBox = await page.locator(".mn-story-container").boundingBox();
+		const zenFrameBox = await page.locator('.tc-tiddler-frame[data-tiddler-title="Knowledge Base"]').boundingBox();
+		expect(zenStoryBox).not.toBeNull();
+		expect(zenFrameBox).not.toBeNull();
+		expect(zenStoryBox.width).toBeGreaterThanOrEqual(1000);
+		expect(zenFrameBox.width).toBeGreaterThanOrEqual(600);
+		expect(Math.abs((zenFrameBox.x + zenFrameBox.width / 2) - (zenStoryBox.x + zenStoryBox.width / 2))).toBeLessThanOrEqual(2);
 		const exitPill = page.locator(".mn-zen-exit-pill");
 		await expect(exitPill).toBeVisible();
 		const zenZ = await exitPill.evaluate((el) => parseInt(window.getComputedStyle(el).zIndex, 10));

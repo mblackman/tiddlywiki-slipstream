@@ -9,6 +9,7 @@ type: text/vnd.tiddlywiki
 \function .target-tiddler() [.active-tiddler[]get[draft.of]] ~[.active-tiddler[]]
 \function .is-wide() [.target-tiddler[]tag[Wide]then[yes]] ~[.target-tiddler[]field:page-width[wide]then[yes]] ~[.target-tiddler[]subfilter<.wide-filter>then[yes]else[no]]
 \function .is-split-open() [{$:/state/slipstream/split-tiddler}!is[blank]then[yes]else[no]]
+\function .is-zen() [{$:/state/slipstream/zen-mode}match[yes]then[yes]else[no]]
 \function folded-state() [[$:/state/folded/]addsuffix<currentTiddler>]
 \procedure save-tiddler-actions()
 <$action-sendmessage $message="tm-save-tiddler" $param=<<currentTiddler>>/>
@@ -106,6 +107,21 @@ type: text/vnd.tiddlywiki
 					<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 						<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
 						<line x1="12" y1="3" x2="12" y2="21"/>
+					</svg>
+				</$button>
+				<$button
+					class={{{ [[mn-pill-btn mn-zen-toggle-btn]] [.is-zen[]match[yes]then[mn-pill-btn-subtle-active]] +[join[ ]] }}}
+					tooltip={{{ [.is-zen[]match[yes]then[Exit Zen Mode (Esc)]else[Enter Zen Mode (Alt+Shift+F)]] }}}
+					aria-label="Toggle Zen Mode"
+					aria-pressed={{{ [.is-zen[]match[yes]then[true]else[false]] }}}
+				>
+					<$action-setfield $tiddler="$:/state/slipstream/zen-mode" text={{{ [.is-zen[]match[yes]then[no]else[yes]] }}} $timestamp="no"/>
+					<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<path d="M8 3H5a2 2 0 0 0-2 2v3"/>
+						<path d="M21 8V5a2 2 0 0 0-2-2h-3"/>
+						<path d="M3 16v3a2 2 0 0 0 2 2h3"/>
+						<path d="M16 21h3a2 2 0 0 0 2-2v-3"/>
+						<circle cx="12" cy="12" r="2"/>
 					</svg>
 				</$button>
 				<$button
