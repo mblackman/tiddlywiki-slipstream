@@ -69,7 +69,7 @@ pre-background: #242424
 pre-border: #363636
 primary: #a882ff
 select-tag-background: #483699
-select-tag-foreground: <<colour foreground>>
+select-tag-foreground: #ffffff
 selection-background: rgba(168, 130, 255, 0.25)
 selection-foreground: <<colour foreground>>
 sidebar-button-foreground: <<colour muted-foreground>>
@@ -111,7 +111,7 @@ testcase-accent-level-2: #423815
 testcase-accent-level-3: #183e25
 tiddler-background: <<colour background>>
 tiddler-border: #363636
-tiddler-controls-foreground: #666666
+tiddler-controls-foreground: #888888
 tiddler-controls-foreground-hover: <<colour foreground>>
 tiddler-controls-foreground-selected: <<colour primary>>
 tiddler-editor-background: #161616
@@ -136,7 +136,7 @@ toolbar-new-button: <<colour primary>>
 toolbar-options-button: <<colour muted-foreground>>
 toolbar-save-button: #44cf6e
 untagged-background: #2e2e2e
-very-muted-foreground: #666666
+very-muted-foreground: #888888
 wikilist-background: <<colour page-background>>
 wikilist-button-background: #2e2e2e
 wikilist-button-foreground: <<colour foreground>>
@@ -153,4 +153,4 @@ wikilist-title: <<colour muted-foreground>>
 wikilist-title-svg: <<colour wikilist-title>>
 wikilist-toolbar-background: #242424
 wikilist-toolbar-foreground: <<colour muted-foreground>>
-wikilist-url: #666666
+wikilist-url: #888888

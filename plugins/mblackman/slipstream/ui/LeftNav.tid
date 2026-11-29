@@ -35,7 +35,7 @@ type: text/vnd.tiddlywiki
 <header class="mn-nav-section mn-page-controls mn-panel-left-header">
 	<h3 class="mn-nav-heading">
 		<span>Toolbar</span>
-		<$button set="$:/state/slipstream/left-panel" setTo="no" class="tc-btn-invisible mn-mobile-only" tooltip="Close drawer" aria-label="Close navigation">✕</$button>
+		<$button set="$:/state/slipstream/left-panel" setTo="no" class="tc-btn-invisible mn-mobile-only" tooltip="Close drawer" aria-label="Close navigation"><$transclude $variable="ss-icon-close" size="14"/></$button>
 	</h3>
 	{{$:/core/ui/PageTemplate/pagecontrols}}
 </header>
@@ -99,10 +99,10 @@ type: text/vnd.tiddlywiki
 											<%if [<prev>!is[blank]] %>
 												<$button class="tc-btn-invisible tc-btn-mini mn-pin-action-btn" tooltip={{{ [<pinItem>addprefix[Move up ]] }}} aria-label={{{ [<pinItem>addprefix[Move up ]] }}}>
 													<$action-listops $tiddler="$:/tags/Pinned" $field="list" $filter="[enlist<currentOrder>] +[insertbefore<pinItem>,<prev>]"/>
-													↑
+													<$transclude $variable="ss-icon-arrow-up" size="13"/>
 												</$button>
 											<%else%>
-												<span class="tc-btn-invisible tc-btn-mini mn-pin-action-btn mn-pin-action-disabled" style="opacity:0.25;cursor:default;" aria-hidden="true">↑</span>
+												<span class="tc-btn-invisible tc-btn-mini mn-pin-action-btn mn-pin-action-disabled" style="opacity:0.25;cursor:default;" aria-hidden="true"><$transclude $variable="ss-icon-arrow-up" size="13"/></span>
 											<%endif%>
 											<%if [<next>!is[blank]] %>
 												<$button class="tc-btn-invisible tc-btn-mini mn-pin-action-btn" tooltip={{{ [<pinItem>addprefix[Move down ]] }}} aria-label={{{ [<pinItem>addprefix[Move down ]] }}}>
@@ -111,15 +111,15 @@ type: text/vnd.tiddlywiki
 													<%else%>
 														<$action-listops $tiddler="$:/tags/Pinned" $field="list" $filter="[enlist<currentOrder>] +[insertbefore:end<pinItem>]"/>
 													<%endif%>
-													↓
+													<$transclude $variable="ss-icon-arrow-down" size="13"/>
 												</$button>
 											<%else%>
-												<span class="tc-btn-invisible tc-btn-mini mn-pin-action-btn mn-pin-action-disabled" style="opacity:0.25;cursor:default;" aria-hidden="true">↓</span>
+												<span class="tc-btn-invisible tc-btn-mini mn-pin-action-btn mn-pin-action-disabled" style="opacity:0.25;cursor:default;" aria-hidden="true"><$transclude $variable="ss-icon-arrow-down" size="13"/></span>
 											<%endif%>
 											<$button class="tc-btn-invisible tc-btn-mini mn-pin-action-btn" tooltip={{{ [<pinItem>addprefix[Unpin ]] }}} aria-label={{{ [<pinItem>addprefix[Unpin ]] }}}>
 												<$action-listops $tiddler=<<pinItem>> $tags="-[[$:/tags/Pinned]]"/>
 												<$action-listops $tiddler="$:/tags/Pinned" $field="list" $subfilter="-[<pinItem>]"/>
-												✕
+												<$transclude $variable="ss-icon-close" size="13"/>
 											</$button>
 										</span>
 									<%endif%>
@@ -176,7 +176,7 @@ type: text/vnd.tiddlywiki
 								<%endif%>
 								<span style="text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><$view field="caption"><$text text=<<currentTiddler>>/></$view></span>
 							</$button>
-							<$button message="tm-close-tiddler" param=<<currentTiddler>> tooltip={{$:/language/Buttons/Close/Hint}} aria-label={{$:/language/Buttons/Close/Caption}} class="tc-btn-invisible tc-btn-mini" style="margin-left:auto;">✕</$button>
+							<$button message="tm-close-tiddler" param=<<currentTiddler>> tooltip={{$:/language/Buttons/Close/Hint}} aria-label={{$:/language/Buttons/Close/Caption}} class="tc-btn-invisible tc-btn-mini" style="margin-left:auto;"><$transclude $variable="ss-icon-close" size="13"/></$button>
 						</div>
 					</$droppable>
 				</div>

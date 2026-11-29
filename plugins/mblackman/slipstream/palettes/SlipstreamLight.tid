@@ -10,7 +10,7 @@ alert-banner-background: #fbe5e7
 alert-banner-foreground: #b91c1c
 alert-border: #e93147
 alert-highlight: #e93147
-alert-muted-foreground: #707070
+alert-muted-foreground: #636363
 background: #ffffff
 blockquote-bar: <<colour primary>>
 button-background: #f2f3f5
@@ -67,17 +67,17 @@ positive-alert-banner-background: #dcffe4
 positive-alert-banner-foreground: #065f46
 pre-background: #fafafa
 pre-border: #e0e0e0
-primary: #7852ee
+primary: #6741e5
 select-tag-background: <<colour primary>>
 select-tag-foreground: #ffffff
-selection-background: rgba(120, 82, 238, 0.2)
+selection-background: rgba(103, 65, 229, 0.2)
 selection-foreground: <<colour foreground>>
 sidebar-button-foreground: <<colour muted-foreground>>
 sidebar-controls-foreground: <<colour muted-foreground>>
 sidebar-controls-foreground-hover: <<colour foreground>>
 sidebar-foreground: <<colour foreground>>
 sidebar-foreground-shadow: transparent
-sidebar-muted-foreground: #707070
+sidebar-muted-foreground: #636363
 sidebar-muted-foreground-hover: <<colour foreground>>
 sidebar-tab-background: #f6f6f6
 sidebar-tab-background-selected: <<colour background>>
@@ -105,13 +105,13 @@ table-border: #e0e0e0
 table-footer-background: #f6f6f6
 table-header-background: #fafafa
 tag-background: #eeeafc
-tag-foreground: #7852ee
+tag-foreground: #6741e5
 testcase-accent-level-1: #eeeafc
 testcase-accent-level-2: #fff3c4
 testcase-accent-level-3: #dcffe4
 tiddler-background: <<colour background>>
 tiddler-border: #e0e0e0
-tiddler-controls-foreground: #ababab
+tiddler-controls-foreground: #767676
 tiddler-controls-foreground-hover: <<colour foreground>>
 tiddler-controls-foreground-selected: <<colour primary>>
 tiddler-editor-background: #fafafa
@@ -136,7 +136,7 @@ toolbar-new-button: <<colour primary>>
 toolbar-options-button: <<colour muted-foreground>>
 toolbar-save-button: #08b94e
 untagged-background: #e0e0e0
-very-muted-foreground: #ababab
+very-muted-foreground: #767676
 wikilist-background: <<colour page-background>>
 wikilist-button-background: #e0e0e0
 wikilist-button-foreground: <<colour foreground>>
@@ -153,4 +153,4 @@ wikilist-title: <<colour muted-foreground>>
 wikilist-title-svg: <<colour wikilist-title>>
 wikilist-toolbar-background: #f6f6f6
 wikilist-toolbar-foreground: <<colour muted-foreground>>
-wikilist-url: #ababab
+wikilist-url: #767676

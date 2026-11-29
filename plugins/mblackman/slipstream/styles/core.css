@@ -7,7 +7,7 @@
 /*-----------------------------------------------------------------------------
   1. Design Tokens & Suite Orchestrator Contract
 -----------------------------------------------------------------------------*/
-:root,
+html:has(.mn-app-shell),
 .mn-app-shell {
 	color-scheme: light dark;
 	accent-color: var(--suite-accent);
@@ -28,11 +28,12 @@
 	--mn-fg-primary: var(--mn-text-main);
 	--mn-fg-secondary: color-mix(in oklab, var(--mn-text-main) 72%, var(--mn-text-muted) 28%);
 	--mn-fg-muted: color-mix(in oklab, var(--mn-text-main) 58%, var(--mn-text-muted) 42%);
-	--mn-accent: var(--tpc-primary, #7852ee);
+	--mn-accent: var(--tpc-primary, #6741e5);
+	--mn-accent-solid: var(--tpc-select-tag-background, var(--mn-accent));
 	--mn-accent-hover: color-mix(in oklab, var(--mn-accent) 86%, var(--mn-text-main));
-	--mn-accent-soft: color-mix(in oklab, var(--tpc-primary, #7852ee) 11%, transparent);
+	--mn-accent-soft: color-mix(in oklab, var(--tpc-primary, #6741e5) 11%, transparent);
 	--mn-tag-bg: var(--tpc-tag-background, #eeeafc);
-	--mn-tag-fg: var(--tpc-tag-foreground, #7852ee);
+	--mn-tag-fg: var(--tpc-tag-foreground, #6741e5);
 	--mn-danger: var(--tpc-alert-highlight, #e93147);
 	--mn-scrim: rgba(15, 23, 42, 0.45);
 	--mn-left-width: 272px;
@@ -74,7 +75,7 @@
 	--suite-fg-primary: var(--mn-fg-primary);
 	--suite-fg-secondary: var(--mn-fg-secondary);
 	--suite-fg-muted: var(--mn-fg-muted);
-	--suite-fg-on-accent: #ffffff;
+	--suite-fg-on-accent: var(--tpc-select-tag-foreground, #ffffff);
 
 	--suite-border-width: 1px;
 	--suite-border-width-accent: 3px;
@@ -140,23 +141,23 @@
 	--suite-accent-border: color-mix(in oklab, var(--mn-accent) 30%, transparent);
 
 	--suite-status-success-accent: #10b981;
-	--suite-status-success-fg: color-mix(in oklab, #059669 82%, var(--mn-fg-primary));
-	--suite-status-success-bg: color-mix(in oklab, #10b981 13%, var(--mn-bg-surface));
+	--suite-status-success-fg: color-mix(in oklab, #059669 68%, var(--mn-fg-primary));
+	--suite-status-success-bg: color-mix(in oklab, #10b981 10%, var(--mn-bg-surface));
 	--suite-status-success-border: color-mix(in oklab, #10b981 32%, transparent);
 
 	--suite-status-warning-accent: #f59e0b;
-	--suite-status-warning-fg: color-mix(in oklab, #d97706 82%, var(--mn-fg-primary));
-	--suite-status-warning-bg: color-mix(in oklab, #f59e0b 14%, var(--mn-bg-surface));
+	--suite-status-warning-fg: color-mix(in oklab, #d97706 68%, var(--mn-fg-primary));
+	--suite-status-warning-bg: color-mix(in oklab, #f59e0b 10%, var(--mn-bg-surface));
 	--suite-status-warning-border: color-mix(in oklab, #f59e0b 35%, transparent);
 
 	--suite-status-danger-accent: var(--mn-danger);
-	--suite-status-danger-fg: color-mix(in oklab, var(--mn-danger) 85%, var(--mn-fg-primary));
-	--suite-status-danger-bg: color-mix(in oklab, var(--mn-danger) 12%, var(--mn-bg-surface));
+	--suite-status-danger-fg: color-mix(in oklab, var(--mn-danger) 68%, var(--mn-fg-primary));
+	--suite-status-danger-bg: color-mix(in oklab, var(--mn-danger) 10%, var(--mn-bg-surface));
 	--suite-status-danger-border: color-mix(in oklab, var(--mn-danger) 32%, transparent);
 
 	--suite-status-info-accent: #3b82f6;
-	--suite-status-info-fg: color-mix(in oklab, #2563eb 82%, var(--mn-fg-primary));
-	--suite-status-info-bg: color-mix(in oklab, #3b82f6 12%, var(--mn-bg-surface));
+	--suite-status-info-fg: color-mix(in oklab, #2563eb 68%, var(--mn-fg-primary));
+	--suite-status-info-bg: color-mix(in oklab, #3b82f6 10%, var(--mn-bg-surface));
 	--suite-status-info-border: color-mix(in oklab, #3b82f6 30%, transparent);
 
 	--tw-suite-bg-canvas: var(--suite-bg-canvas);
@@ -209,7 +210,7 @@
 }
 
 @media (prefers-contrast: more) {
-	:root,
+	html:has(.mn-app-shell),
 	.mn-app-shell {
 		--mn-border-hairline: color-mix(in oklab, var(--tpc-foreground, #222222) 18%, transparent);
 		--mn-border-subtle: color-mix(in oklab, var(--tpc-foreground, #222222) 28%, transparent);
@@ -223,7 +224,7 @@
 }
 
 @media (max-width: 640px), (pointer: coarse) {
-	:root,
+	html:has(.mn-app-shell),
 	.mn-app-shell {
 		--suite-control-height-sm: 36px;
 		--suite-control-height-md: 44px;
@@ -294,12 +295,13 @@ body:has(.mn-app-shell).tc-body {
 	position: sticky;
 	top: 0;
 	z-index: 420;
-	height: var(--mn-topbar-height);
+	box-sizing: border-box;
+	min-height: calc(var(--mn-topbar-height) + env(safe-area-inset-top, 0px));
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	gap: 0.75rem;
-	padding: 0 1.15rem;
+	padding: env(safe-area-inset-top, 0px) max(1.15rem, env(safe-area-inset-right, 0px)) 0 max(1.15rem, env(safe-area-inset-left, 0px));
 	background: color-mix(in oklab, var(--mn-bg-surface) 90%, transparent);
 	backdrop-filter: blur(16px);
 	-webkit-backdrop-filter: blur(16px);
@@ -396,7 +398,7 @@ body:has(.mn-app-shell).tc-body {
 	letter-spacing: -0.005em;
 	border-radius: 10px;
 	background: color-mix(in oklab, var(--mn-bg-subtle) 75%, var(--mn-bg-surface) 25%);
-	border: 1px solid var(--mn-border-subtle);
+	border: 1px solid var(--suite-border-control);
 	box-shadow: inset 0 1px 1px rgba(15, 23, 42, 0.02);
 	transition: background var(--mn-transition), border-color var(--mn-transition), box-shadow var(--mn-transition);
 }
@@ -936,7 +938,7 @@ body:has(.mn-app-shell).tc-body {
 	touch-action: none;
 	display: flex;
 	align-items: center;
-	outline: none;
+	outline: 2px solid transparent;
 	background: transparent;
 }
 
@@ -973,7 +975,7 @@ body:has(.mn-app-shell).tc-body {
 }
 
 .mn-app-shell .mn-resizer:focus-visible {
-	outline: none;
+	outline: 2px solid transparent;
 }
 
 .mn-app-shell .mn-resizer:focus-visible .mn-resizer-handle {
@@ -1509,7 +1511,7 @@ body:has(.mn-app-shell).tc-body {
 
 .mn-app-shell .tc-drop-down input[type="text"]:focus,
 .mn-app-shell .tc-drop-down input[type="search"]:focus {
-	outline: none;
+	outline: 2px solid transparent;
 	border-color: var(--mn-accent);
 }
 
@@ -1631,7 +1633,7 @@ body:has(.mn-app-shell).tc-body {
 
 .mn-app-shell .tc-block-dropdown input[type="text"]:focus,
 .mn-app-shell .tc-block-dropdown input[type="search"]:focus {
-	outline: none;
+	outline: 2px solid transparent;
 	border-color: var(--mn-accent);
 }
 
@@ -2011,7 +2013,7 @@ body:has(.mn-app-shell).tc-body {
 .mn-story-container .tc-tiddler-edit-frame input[type="text"]:focus,
 .mn-story-container .tc-tiddler-edit-frame input[type="search"]:focus,
 .mn-story-container .tc-tiddler-edit-frame input:not([type]):focus {
-	outline: none;
+	outline: 2px solid transparent;
 	background-color: var(--suite-surface-input, var(--mn-bg-surface));
 	border-color: var(--suite-accent, var(--mn-accent));
 	box-shadow: var(--suite-focus-ring, 0 0 0 3px var(--mn-accent-soft));
@@ -2508,7 +2510,7 @@ body:has(.mn-app-shell).tc-body {
 	text-align: center !important;
 	padding: 0.22rem 0.6rem !important;
 	border-radius: var(--mn-radius-pill) !important;
-	border: 1px solid var(--mn-border-hairline) !important;
+	border: 1px solid var(--suite-border-control) !important;
 	background: var(--mn-bg-surface) !important;
 	color: var(--mn-text-muted) !important;
 	font-size: 0.74rem !important;
@@ -2530,9 +2532,9 @@ body:has(.mn-app-shell).tc-body {
 .mn-sidebar-tabs-section .tc-sidebar-tabs-more .tc-tab-buttons button.tc-tab-selected,
 .mn-sidebar-tabs-section .tc-more-sidebar .tc-tab-buttons button.tc-tab-selected,
 .mn-sidebar-tabs-section .tc-tab-buttons.tc-vertical button.tc-tab-selected {
-	background: var(--mn-accent) !important;
-	color: #ffffff !important;
-	border-color: var(--mn-accent) !important;
+	background: var(--mn-accent-solid) !important;
+	color: var(--suite-fg-on-accent) !important;
+	border-color: var(--mn-accent-solid) !important;
 	font-weight: 600 !important;
 }
 
@@ -2561,6 +2563,7 @@ body:has(.mn-app-shell).tc-body {
 	display: flex !important;
 	align-items: center !important;
 	gap: 0.45rem !important;
+	min-width: 0 !important;
 	padding: 0.35rem 0.5rem !important;
 	margin: 0.15rem 0 !important;
 	border-radius: var(--mn-radius-sm) !important;
@@ -2577,6 +2580,12 @@ body:has(.mn-app-shell).tc-body {
 	margin: 0 !important;
 	cursor: pointer !important;
 	flex-shrink: 0 !important;
+}
+
+.mn-sidebar-tabs-section .tc-sidebar-tools-item .tc-file-input-wrapper {
+	flex: 0 0 auto !important;
+	display: inline-flex !important;
+	align-items: center !important;
 }
 
 .mn-sidebar-tabs-section .tc-sidebar-tools-item button {
@@ -2608,6 +2617,8 @@ body:has(.mn-app-shell).tc-body {
 	font-size: 0.73rem !important;
 	color: var(--mn-text-muted) !important;
 	margin-left: auto !important;
+	min-width: 0 !important;
+	flex: 1 1 0 !important;
 	white-space: nowrap !important;
 	overflow: hidden !important;
 	text-overflow: ellipsis !important;
@@ -3030,14 +3041,14 @@ body:has(.mn-app-shell).tc-body {
 }
 
 /* Polished Tag Manager Button in More > Tags */
-.mn-sidebar-tabs-section button[aria-label="tag manager"] {
+.mn-app-shell .mn-sidebar-tabs-section .tc-sidebar-tabs-more button[aria-label="tag manager"] {
 	display: inline-flex !important;
 	align-items: center !important;
 	justify-content: center !important;
 	gap: 0.45rem !important;
 	padding: 0.35rem 0.65rem !important;
 	border-radius: var(--mn-radius-sm) !important;
-	border: 1px solid var(--mn-border-subtle) !important;
+	border: 1px solid var(--suite-border-control) !important;
 	background: var(--mn-bg-surface) !important;
 	color: var(--mn-text-main) !important;
 	font-size: 0.82rem !important;
@@ -3048,12 +3059,12 @@ body:has(.mn-app-shell).tc-body {
 	transition: background var(--mn-transition), color var(--mn-transition) !important;
 }
 
-.mn-sidebar-tabs-section button[aria-label="tag manager"]:hover {
+.mn-app-shell .mn-sidebar-tabs-section .tc-sidebar-tabs-more button[aria-label="tag manager"]:hover {
 	background: var(--mn-bg-elevated) !important;
 	color: var(--mn-accent) !important;
 }
 
-.mn-sidebar-tabs-section button[aria-label="tag manager"] svg {
+.mn-app-shell .mn-sidebar-tabs-section .tc-sidebar-tabs-more button[aria-label="tag manager"] svg {
 	width: 15px !important;
 	height: 15px !important;
 	fill: currentColor !important;
@@ -3328,7 +3339,7 @@ body:has(.mn-app-shell).tc-body {
 	font-size: 0.82rem;
 	padding: 0.35rem 0.6rem;
 	background: var(--mn-bg-surface);
-	border: 1px solid var(--mn-border-hairline);
+	border: 1px solid var(--suite-border-control);
 	border-radius: var(--mn-radius-sm);
 	color: var(--mn-text-main);
 	box-sizing: border-box;
@@ -3336,7 +3347,7 @@ body:has(.mn-app-shell).tc-body {
 
 .mn-field-value-input:focus {
 	border-color: var(--mn-accent);
-	outline: none;
+	outline: 2px solid transparent;
 }
 
 .mn-field-add-section {
@@ -3387,7 +3398,7 @@ body:has(.mn-app-shell).tc-body {
 	font-weight: 500 !important;
 	border-radius: var(--mn-radius-pill);
 	background: var(--mn-bg-subtle);
-	border: 1px solid var(--mn-border-hairline);
+	border: 1px solid var(--suite-border-control);
 	color: var(--mn-text-muted);
 }
 
@@ -3592,7 +3603,7 @@ body:has(.mn-app-shell).tc-body {
 	gap: 0.35rem;
 	padding: 0.22rem 0.65rem;
 	background: var(--mn-bg-surface);
-	border: 1px solid var(--suite-border-subtle, var(--mn-border-hairline));
+	border: 1px solid var(--suite-border-control);
 	border-radius: var(--mn-radius-pill);
 	font-size: 0.78rem;
 	font-variant-numeric: tabular-nums;
@@ -3693,11 +3704,11 @@ body:has(.mn-app-shell).tc-body {
 	box-sizing: border-box;
 	padding: 0.52rem 1.05rem;
 	border-radius: var(--mn-radius-pill);
-	border: 1px solid color-mix(in oklab, var(--mn-border-subtle) 80%, var(--mn-border-strong) 20%);
+	border: 1px solid var(--suite-border-control);
 	background: var(--mn-bg-surface);
 	color: var(--mn-text-main);
 	font-size: 0.88rem;
-	outline: none;
+	outline: 2px solid transparent;
 	box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 	transition: border-color var(--mn-transition), box-shadow var(--mn-transition), background var(--mn-transition);
 }
@@ -3713,27 +3724,6 @@ body:has(.mn-app-shell).tc-body {
 	background: var(--mn-bg-surface);
 }
 
-.mn-btn-primary {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.4rem;
-	padding: 0.42rem 0.95rem;
-	border-radius: var(--mn-radius-pill);
-	background: var(--mn-accent);
-	color: #ffffff !important;
-	fill: #ffffff !important;
-	border: none;
-	font-weight: 600;
-	font-size: 0.84rem;
-	cursor: pointer;
-	white-space: nowrap;
-	transition: filter var(--mn-transition);
-}
-
-.mn-btn-primary:hover {
-	filter: brightness(1.08);
-}
-
 .mn-pill-btn {
 	display: inline-flex;
 	align-items: center;
@@ -3741,7 +3731,7 @@ body:has(.mn-app-shell).tc-body {
 	gap: 0.3rem;
 	padding: 0.32rem 0.75rem;
 	border-radius: var(--mn-radius-pill);
-	border: 1px solid var(--mn-border-hairline);
+	border: 1px solid var(--suite-border-control);
 	background: var(--mn-bg-surface);
 	color: var(--mn-text-muted);
 	font-size: 0.8rem;
@@ -3760,6 +3750,31 @@ body:has(.mn-app-shell).tc-body {
 	background: var(--mn-accent-soft);
 	color: var(--mn-accent);
 	border-color: color-mix(in oklab, var(--mn-accent) 25%, transparent);
+}
+
+.mn-app-shell .mn-btn-primary,
+.mn-app-shell .mn-pill-btn.mn-btn-primary {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	padding: 0.42rem 0.95rem;
+	border-radius: var(--mn-radius-pill);
+	background: var(--mn-accent-solid);
+	color: var(--suite-fg-on-accent) !important;
+	fill: var(--suite-fg-on-accent) !important;
+	border: 1px solid transparent;
+	font-weight: 600;
+	font-size: 0.84rem;
+	cursor: pointer;
+	white-space: nowrap;
+	transition: filter var(--mn-transition);
+}
+
+.mn-app-shell .mn-btn-primary:hover,
+.mn-app-shell .mn-pill-btn.mn-btn-primary:hover {
+	background: var(--mn-accent-solid);
+	color: var(--suite-fg-on-accent) !important;
+	filter: brightness(1.08);
 }
 
 .mn-topbar-badge {
@@ -3914,7 +3929,7 @@ body:has(.mn-app-shell).tc-body {
 /*-----------------------------------------------------------------------------
   5. Mobile Zoomin Shell, Pill Switcher Strip & Bottom Action Sheet
 -----------------------------------------------------------------------------*/
-/* Open Tiddler Pill Switcher Strip on Mobile — pinned directly below topbar, above tiddlers */
+/* Open Tiddler Pill Switcher Strip on Mobile - pinned directly below topbar, above tiddlers */
 .mn-mobile-pill-strip {
 	display: none;
 	position: sticky;
@@ -3980,7 +3995,7 @@ body:has(.mn-app-shell).tc-body {
 	font-weight: 600;
 }
 
-/* Fixed Thumb-Zone Bottom Bar — high z-index (480) so it NEVER renders under tiddlers */
+/* Fixed Thumb-Zone Bottom Bar - high z-index (480) so it NEVER renders under tiddlers */
 .mn-mobile-bottombar {
 	display: none;
 	position: fixed;
@@ -3988,8 +4003,9 @@ body:has(.mn-app-shell).tc-body {
 	left: 0;
 	right: 0;
 	z-index: 480;
+	box-sizing: border-box;
 	height: calc(var(--mn-bottombar-height) + env(safe-area-inset-bottom, 0px));
-	padding-bottom: env(safe-area-inset-bottom, 0px);
+	padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 	background: color-mix(in oklab, var(--mn-bg-surface) 96%, transparent);
 	backdrop-filter: blur(16px);
 	border-top: 1px solid var(--mn-border-hairline);
@@ -4391,7 +4407,7 @@ body:has(.mn-app-shell .mn-backdrop) {
 		position: fixed !important;
 		top: 0 !important;
 		left: 0 !important;
-		bottom: var(--mn-bottombar-height) !important;
+		bottom: calc(var(--mn-bottombar-height) + env(safe-area-inset-bottom, 0px)) !important;
 		height: auto !important;
 		z-index: 470 !important;
 		width: min(86vw, 320px) !important;
@@ -4476,8 +4492,8 @@ body:has(.mn-app-shell .mn-backdrop) {
 
 	/* Minimum 44x44px touch targets on mobile topbar & pill strip controls */
 	.mn-topbar .mn-pill-btn {
-		min-width: 40px;
-		min-height: 40px;
+		min-width: 44px;
+		min-height: 44px;
 		padding: 0.35rem 0.65rem;
 	}
 
@@ -4515,7 +4531,7 @@ body:has(.mn-app-shell .mn-backdrop) {
 		will-change: opacity;
 	}
 
-	/* Floating Drafts Pill on Mobile — sits right above the bottom navigation bar */
+	/* Floating Drafts Pill on Mobile - sits right above the bottom navigation bar */
 	.mn-app-shell .tc-drafts-list {
 		bottom: calc(var(--mn-bottombar-height) + env(safe-area-inset-bottom, 0px) + 0.85rem) !important;
 		left: 50% !important;
@@ -4631,7 +4647,75 @@ body:has(.mn-app-shell .mn-backdrop) {
 	}
 }
 
-/* Keyboard Focus-Visible Rings & Reduced Motion Accessibility */
+/* Accessibility Helpers: Screen-Reader Only, Skip Link, Label Wrappers & Keyboard Focus-Visible Rings */
+.mn-app-shell .mn-sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+.mn-app-shell .mn-keyboard-contents {
+	display: contents;
+}
+
+.mn-app-shell .mn-search-input-label {
+	display: block;
+	flex: 1 1 auto;
+	min-width: 0;
+	width: 100%;
+	margin: 0;
+}
+
+.mn-app-shell .mn-field-value-wrapper,
+.mn-app-shell .mn-field-input-label {
+	display: block;
+	width: 100%;
+	margin: 0;
+}
+
+.mn-app-shell .mn-setting-field {
+	cursor: pointer;
+}
+
+.mn-app-shell .mn-skip-link {
+	position: fixed;
+	top: -100px;
+	left: 1rem;
+	z-index: 600;
+	padding: 0.6rem 1rem;
+	border-radius: var(--suite-radius-sm, 8px);
+	background: var(--mn-accent-solid, var(--mn-accent));
+	color: var(--suite-fg-on-accent, #ffffff);
+	font-size: 0.875rem;
+	font-weight: 600;
+	text-decoration: none;
+	box-shadow: var(--suite-shadow-md, 0 6px 16px rgba(0, 0, 0, 0.2));
+	transition: top 0.15s ease;
+}
+
+.mn-app-shell .mn-skip-link:focus,
+.mn-app-shell .mn-skip-link:focus-visible {
+	top: 0.75rem;
+	outline: 2px solid var(--suite-accent, var(--mn-accent));
+	outline-offset: 2px;
+}
+
+.mn-app-shell .mn-story-container:focus {
+	outline: 2px solid transparent;
+}
+
+.mn-app-shell button:focus-visible,
+.mn-app-shell a:focus-visible,
+.mn-app-shell [tabindex="0"]:focus-visible,
+.mn-app-shell input:focus-visible,
+.mn-app-shell select:focus-visible,
+.mn-app-shell textarea:focus-visible,
 .mn-app-shell .mn-pill-btn:focus-visible,
 .mn-app-shell .mn-btn-primary:focus-visible,
 .mn-app-shell .mn-mobile-nav-btn:focus-visible,
@@ -4640,9 +4724,1588 @@ body:has(.mn-app-shell .mn-backdrop) {
 .mn-app-shell .mn-pinned-title-btn:focus-visible,
 .mn-app-shell .mn-search-scope-pill:focus-visible,
 .mn-app-shell .mn-search-close-btn:focus-visible {
-	outline: 2px solid var(--mn-accent);
+	outline: 2px solid var(--suite-accent, var(--mn-accent));
 	outline-offset: 2px;
 }
+
+
+/* =============================================================================
+   UI Primitives v2 & Typed Properties (Wave 3A)
+   ============================================================================= */
+
+/* Hero v2 (replaces inline styles) */
+.mn-app-shell .mn-hero {
+	background: linear-gradient(135deg, var(--suite-accent-bg), var(--suite-surface-subtle));
+	border: 1px solid var(--suite-border-subtle);
+	border-radius: var(--suite-radius-md);
+}
+
+.mn-app-shell .mn-hero-content {
+	min-width: 0;
+}
+
+.mn-app-shell .mn-hero-title {
+	margin: 0;
+	text-wrap: balance;
+}
+
+.mn-app-shell .mn-hero-subtitle {
+	margin-top: var(--suite-space-1, 0.25rem);
+}
+
+.mn-app-shell .mn-hero-actions {
+	display: flex;
+	gap: var(--suite-space-2, 0.5rem);
+	flex-wrap: wrap;
+	align-items: center;
+}
+
+.mn-app-shell .mn-hero-actions:empty {
+	display: none;
+}
+
+/* Grid v2: narrow-viewport overflow guard */
+.mn-app-shell .mn-grid {
+	grid-template-columns: repeat(auto-fill, minmax(min(var(--mn-grid-min, 280px), 100%), 1fr));
+}
+
+/* Progress v2: header, tabular-nums, semantic variants */
+.mn-app-shell .mn-progress-header {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--suite-space-2, 0.5rem);
+	font-size: var(--suite-text-xs, 0.75rem);
+}
+
+.mn-app-shell .mn-progress-pct {
+	font-variant-numeric: tabular-nums;
+	color: var(--suite-fg-primary);
+}
+
+.mn-app-shell .mn-progress--accent .mn-progress-fill {
+	background: var(--suite-accent);
+}
+
+.mn-app-shell .mn-progress--success .mn-progress-fill {
+	background: var(--suite-status-success-accent);
+}
+
+.mn-app-shell .mn-progress--warning .mn-progress-fill {
+	background: var(--suite-status-warning-accent);
+}
+
+.mn-app-shell .mn-progress--danger .mn-progress-fill {
+	background: var(--suite-status-danger-accent);
+}
+
+.mn-app-shell .mn-progress--info .mn-progress-fill {
+	background: var(--suite-status-info-accent);
+}
+
+/* Typed Property Pills v2 (WCAG 1.4.11 control borders + OKLab status tones) */
+.mn-app-shell .mn-prop-pill-interactive {
+	border-color: var(--suite-border-control);
+}
+
+.mn-app-shell .mn-prop-pill[data-status-tone="success"] {
+	background: var(--suite-status-success-bg);
+	border-color: var(--suite-status-success-border);
+	color: var(--suite-status-success-fg);
+}
+
+.mn-app-shell .mn-prop-pill[data-status-tone="success"] .mn-prop-status-badge,
+.mn-app-shell .mn-prop-pill[data-status-tone="success"] .mn-prop-select {
+	color: var(--suite-status-success-fg);
+}
+
+.mn-app-shell .mn-prop-pill[data-status-tone="warning"] {
+	background: var(--suite-status-warning-bg);
+	border-color: var(--suite-status-warning-border);
+	color: var(--suite-status-warning-fg);
+}
+
+.mn-app-shell .mn-prop-pill[data-status-tone="warning"] .mn-prop-status-badge,
+.mn-app-shell .mn-prop-pill[data-status-tone="warning"] .mn-prop-select {
+	color: var(--suite-status-warning-fg);
+}
+
+.mn-app-shell .mn-prop-pill[data-status-tone="danger"] {
+	background: var(--suite-status-danger-bg);
+	border-color: var(--suite-status-danger-border);
+	color: var(--suite-status-danger-fg);
+}
+
+.mn-app-shell .mn-prop-pill[data-status-tone="danger"] .mn-prop-status-badge,
+.mn-app-shell .mn-prop-pill[data-status-tone="danger"] .mn-prop-select {
+	color: var(--suite-status-danger-fg);
+}
+
+.mn-app-shell .mn-prop-pill[data-status-tone="info"] {
+	background: var(--suite-status-info-bg);
+	border-color: var(--suite-status-info-border);
+	color: var(--suite-status-info-fg);
+}
+
+.mn-app-shell .mn-prop-pill[data-status-tone="info"] .mn-prop-status-badge,
+.mn-app-shell .mn-prop-pill[data-status-tone="info"] .mn-prop-select {
+	color: var(--suite-status-info-fg);
+}
+
+.mn-app-shell .mn-prop-date-input {
+	background: transparent;
+	border: none;
+	color: var(--suite-fg-primary);
+	font-family: inherit;
+	font-size: 0.78rem;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	padding: 0.05rem 0.2rem;
+	border-radius: var(--suite-radius-xs, 6px);
+	color-scheme: light dark;
+}
+
+.mn-app-shell .mn-prop-date-input:focus-visible {
+	outline: 2px solid var(--suite-accent);
+	outline-offset: 2px;
+	box-shadow: var(--suite-focus-ring);
+}
+
+.mn-app-shell .mn-prop-checkbox {
+	display: inline-flex;
+	align-items: center;
+	margin: 0;
+	cursor: pointer;
+}
+
+.mn-app-shell .mn-prop-checkbox input[type="checkbox"] {
+	accent-color: var(--suite-accent);
+	margin: 0;
+	cursor: pointer;
+}
+
+.mn-app-shell .mn-prop-links,
+.mn-app-shell .mn-prop-tags {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.25rem;
+}
+
+.mn-app-shell .mn-prop-link-chip {
+	display: inline-flex;
+	align-items: center;
+	padding: 0.05rem 0.42rem;
+	border-radius: var(--suite-radius-pill);
+	background: var(--suite-accent-bg);
+	color: var(--suite-accent);
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.mn-app-shell .mn-prop-link-chip:hover {
+	text-decoration: underline;
+}
+
+.mn-app-shell .mn-prop-tag-chip {
+	display: inline-flex;
+	align-items: center;
+	padding: 0.05rem 0.42rem;
+	border-radius: var(--suite-radius-pill);
+	background: var(--suite-surface-subtle);
+	border: 1px solid var(--suite-border-subtle);
+	color: var(--suite-fg-secondary);
+	font-weight: 500;
+}
+
+@media (forced-colors: active) {
+	.mn-app-shell .mn-prop-select {
+		appearance: auto;
+		-webkit-appearance: auto;
+		background-image: none;
+		padding-right: 0.5rem;
+	}
+}
+
+/* Callout / Admonition ($ss.callout) */
+.mn-app-shell .mn-callout {
+	margin: var(--suite-space-3, 0.75rem) 0;
+	padding: var(--suite-card-padding-md, 0.875rem 1rem);
+	border: 1px solid var(--suite-status-info-border);
+	border-inline-start: var(--suite-border-width-accent, 3px) solid var(--suite-status-info-accent);
+	border-radius: var(--suite-radius-sm, 8px);
+	background: var(--suite-status-info-bg);
+	color: var(--suite-fg-primary);
+}
+
+.mn-app-shell .mn-callout--tip {
+	background: var(--suite-status-success-bg);
+	border-color: var(--suite-status-success-border);
+	border-inline-start-color: var(--suite-status-success-accent);
+}
+
+.mn-app-shell .mn-callout--warning {
+	background: var(--suite-status-warning-bg);
+	border-color: var(--suite-status-warning-border);
+	border-inline-start-color: var(--suite-status-warning-accent);
+}
+
+.mn-app-shell .mn-callout--danger {
+	background: var(--suite-status-danger-bg);
+	border-color: var(--suite-status-danger-border);
+	border-inline-start-color: var(--suite-status-danger-accent);
+}
+
+.mn-app-shell .mn-callout-header {
+	display: flex;
+	align-items: center;
+	gap: var(--suite-space-2, 0.5rem);
+	font-weight: 600;
+	font-size: var(--suite-text-sm, 0.84rem);
+	color: var(--suite-status-info-fg);
+	list-style: none;
+}
+
+.mn-app-shell details.mn-callout > summary.mn-callout-header {
+	cursor: pointer;
+}
+
+.mn-app-shell details.mn-callout > summary.mn-callout-header::-webkit-details-marker {
+	display: none;
+}
+
+.mn-app-shell .mn-callout--tip .mn-callout-header {
+	color: var(--suite-status-success-fg);
+}
+
+.mn-app-shell .mn-callout--warning .mn-callout-header {
+	color: var(--suite-status-warning-fg);
+}
+
+.mn-app-shell .mn-callout--danger .mn-callout-header {
+	color: var(--suite-status-danger-fg);
+}
+
+.mn-app-shell .mn-callout-icon {
+	display: inline-flex;
+	align-items: center;
+	flex-shrink: 0;
+}
+
+.mn-app-shell .mn-callout-title {
+	flex: 1;
+	min-width: 0;
+}
+
+.mn-app-shell .mn-callout-chevron {
+	display: inline-flex;
+	align-items: center;
+	transition: transform var(--mn-transition);
+}
+
+.mn-app-shell details.mn-callout[open] > summary .mn-callout-chevron {
+	transform: rotate(90deg);
+}
+
+.mn-app-shell .mn-callout-body {
+	margin-top: var(--suite-space-2, 0.5rem);
+	font-size: var(--suite-text-sm, 0.84rem);
+	line-height: var(--suite-leading-normal, 1.5);
+	text-wrap: pretty;
+}
+
+.mn-app-shell .mn-callout-body > :first-child {
+	margin-top: 0;
+}
+
+.mn-app-shell .mn-callout-body > :last-child {
+	margin-bottom: 0;
+}
+
+/* Collapsible Disclosure ($ss.collapse) */
+.mn-app-shell .mn-collapse {
+	margin: var(--suite-space-3, 0.75rem) 0;
+	border: 1px solid var(--suite-border-subtle);
+	border-radius: var(--suite-radius-md, 10px);
+	background: var(--suite-surface-card);
+	overflow: hidden;
+}
+
+.mn-app-shell .mn-collapse-summary {
+	display: flex;
+	align-items: center;
+	gap: var(--suite-space-2, 0.5rem);
+	width: 100%;
+	box-sizing: border-box;
+	padding: var(--suite-card-padding-sm, 0.625rem 0.75rem);
+	background: transparent;
+	color: var(--suite-fg-primary);
+	text-align: start;
+	cursor: pointer;
+	list-style: none;
+	transition: background-color var(--mn-transition);
+}
+
+.mn-app-shell .mn-collapse-summary::-webkit-details-marker {
+	display: none;
+}
+
+.mn-app-shell .mn-collapse-summary:hover {
+	background: var(--suite-surface-hover);
+}
+
+.mn-app-shell .mn-collapse-summary:focus-visible {
+	outline: 2px solid var(--suite-accent);
+	outline-offset: -2px;
+	box-shadow: var(--suite-focus-ring);
+}
+
+.mn-app-shell .mn-collapse-chevron {
+	display: inline-flex;
+	align-items: center;
+	color: var(--suite-fg-muted);
+	transition: transform var(--mn-transition);
+	flex-shrink: 0;
+}
+
+.mn-app-shell details.mn-collapse[open] > .mn-collapse-summary .mn-collapse-chevron,
+.mn-app-shell .mn-collapse--open > .mn-collapse-summary .mn-collapse-chevron {
+	transform: rotate(90deg);
+}
+
+.mn-app-shell .mn-collapse-title-group {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-width: 0;
+}
+
+.mn-app-shell .mn-collapse-title {
+	font-weight: 600;
+	font-size: var(--suite-text-base, 0.9375rem);
+	color: var(--suite-fg-primary);
+}
+
+.mn-app-shell .mn-collapse-subtitle {
+	font-size: var(--suite-text-xs, 0.75rem);
+	color: var(--suite-fg-muted);
+}
+
+.mn-app-shell .mn-collapse-body {
+	padding: var(--suite-card-padding-md, 0.875rem 1rem);
+	border-top: 1px solid var(--suite-border-hairline);
+}
+
+/* KPI / Metric Strip ($ss.stat-row & $ss.stat) */
+.mn-app-shell .mn-stat-row {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(var(--mn-stat-min, 150px), 100%), 1fr));
+	gap: var(--mn-stat-gap, 0.75rem);
+	margin: var(--suite-space-3, 0.75rem) 0;
+}
+
+.mn-app-shell .mn-stat {
+	display: flex;
+	flex-direction: column;
+	gap: var(--suite-space-1, 0.25rem);
+	padding: var(--suite-card-padding-md, 0.875rem 1rem);
+	border: 1px solid var(--suite-border-subtle);
+	border-radius: var(--suite-radius-md, 10px);
+	background: var(--suite-surface-card);
+	color: var(--suite-fg-primary);
+	text-decoration: none;
+	transition: border-color var(--mn-transition), background-color var(--mn-transition), transform var(--mn-transition);
+}
+
+.mn-app-shell .mn-stat-link:hover {
+	border-color: var(--suite-border-strong);
+	background: var(--suite-surface-hover);
+	transform: translateY(-1px);
+	text-decoration: none;
+}
+
+.mn-app-shell .mn-stat-link:focus-visible {
+	outline: 2px solid var(--suite-accent);
+	outline-offset: 2px;
+	box-shadow: var(--suite-focus-ring);
+}
+
+.mn-app-shell .mn-stat--accent {
+	border-inline-start: var(--suite-border-width-accent, 3px) solid var(--suite-accent);
+}
+
+.mn-app-shell .mn-stat--success {
+	border-inline-start: var(--suite-border-width-accent, 3px) solid var(--suite-status-success-accent);
+}
+
+.mn-app-shell .mn-stat--warning {
+	border-inline-start: var(--suite-border-width-accent, 3px) solid var(--suite-status-warning-accent);
+}
+
+.mn-app-shell .mn-stat--danger {
+	border-inline-start: var(--suite-border-width-accent, 3px) solid var(--suite-status-danger-accent);
+}
+
+.mn-app-shell .mn-stat--info {
+	border-inline-start: var(--suite-border-width-accent, 3px) solid var(--suite-status-info-accent);
+}
+
+.mn-app-shell .mn-stat-label {
+	font-size: var(--suite-text-xs, 0.75rem);
+	font-weight: 500;
+	color: var(--suite-fg-muted);
+}
+
+.mn-app-shell .mn-stat-value {
+	font-size: var(--suite-text-xl, 1.375rem);
+	font-weight: 700;
+	line-height: var(--suite-leading-tight, 1.25);
+	font-variant-numeric: tabular-nums;
+	color: var(--suite-fg-primary);
+}
+
+.mn-app-shell .mn-stat-delta {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.2rem;
+	font-size: var(--suite-text-xs, 0.75rem);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	color: var(--suite-fg-muted);
+}
+
+.mn-app-shell .mn-stat-delta--up {
+	color: var(--suite-status-success-fg);
+}
+
+.mn-app-shell .mn-stat-delta--down {
+	color: var(--suite-status-danger-fg);
+}
+
+.mn-app-shell .mn-stat-delta--flat {
+	color: var(--suite-fg-muted);
+}
+
+/* Scoped Tabs ($ss.tabs) */
+.mn-app-shell .mn-tabs {
+	margin: var(--suite-space-3, 0.75rem) 0;
+}
+
+.mn-app-shell .mn-tabs-list {
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: var(--suite-space-1, 0.25rem);
+	margin-bottom: var(--suite-space-3, 0.75rem);
+}
+
+.mn-app-shell .mn-tab-panel {
+	padding: var(--suite-card-padding-md, 0.875rem 1rem);
+	border: 1px solid var(--suite-border-subtle);
+	border-radius: var(--suite-radius-md, 10px);
+	background: var(--suite-surface-card);
+}
+
+/* =============================================================================
+   Wave 3B: TopBar Extension Slots, History Controls, Breadcrumbs & Inspector v2
+   ============================================================================= */
+.mn-app-shell .mn-topbar-slot {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--suite-space-1, 0.25rem);
+	flex-shrink: 0;
+}
+.mn-app-shell .mn-topbar-slot:empty {
+	display: none;
+}
+.mn-app-shell .mn-topbar-slot-item {
+	display: inline-flex;
+	align-items: center;
+}
+.mn-app-shell .mn-topbar-slot button,
+.mn-app-shell .mn-topbar-slot .mn-pill-btn {
+	min-height: var(--suite-control-height-sm, 30px);
+}
+@media (max-width: 1023px) {
+	.mn-app-shell .mn-topbar-slot button,
+	.mn-app-shell .mn-topbar-slot .mn-pill-btn {
+		min-height: 44px;
+		min-width: 44px;
+	}
+}
+.mn-app-shell .mn-history-controls {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.15rem;
+	flex-shrink: 0;
+}
+.mn-app-shell .mn-history-btn {
+	padding: 0.25rem 0.4rem;
+	min-width: 28px;
+}
+.mn-app-shell .mn-history-btn:disabled {
+	opacity: 0.35;
+	cursor: default;
+	pointer-events: none;
+}
+.mn-app-shell .mn-breadcrumb-trail {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3rem;
+	min-width: 0;
+	overflow: hidden;
+}
+.mn-app-shell .mn-breadcrumb-item {
+	color: var(--suite-fg-muted);
+	font-size: 0.85rem;
+	text-decoration: none;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	max-width: 150px;
+	border-radius: var(--suite-radius-xs, 4px);
+	padding: 0.1rem 0.25rem;
+	transition: color 0.15s ease, background 0.15s ease;
+}
+.mn-app-shell .mn-breadcrumb-item:hover,
+.mn-app-shell .mn-breadcrumb-item:focus-visible {
+	color: var(--suite-fg-primary);
+	background: var(--suite-surface-hover);
+}
+.mn-app-shell .mn-command-row .mn-search-result-icon svg {
+	width: 14px;
+	height: 14px;
+	fill: currentColor;
+}
+.mn-app-shell .mn-command-category {
+	font-size: 0.7rem;
+	font-weight: 500;
+	color: var(--suite-fg-muted);
+	background: var(--suite-surface-hover);
+	border: 1px solid var(--suite-border-subtle);
+	border-radius: var(--suite-radius-xs, 4px);
+	padding: 0.08rem 0.38rem;
+	white-space: nowrap;
+}
+.mn-app-shell .mn-command-kbd {
+	font-family: var(--suite-font-mono, ui-monospace, monospace);
+	font-size: 0.7rem;
+	color: var(--suite-fg-muted);
+	background: var(--suite-surface-card);
+	border: 1px solid var(--suite-border-subtle);
+	border-radius: var(--suite-radius-xs, 4px);
+	padding: 0.08rem 0.35rem;
+	white-space: nowrap;
+}
+.mn-app-shell .mn-command-description {
+	color: var(--suite-fg-muted);
+	font-size: 0.78rem;
+}
+.mn-app-shell .mn-backlink-card,
+.mn-app-shell .mn-unlinked-row {
+	background: var(--suite-surface-card);
+	border: 1px solid var(--suite-border-hairline, var(--suite-border-subtle));
+	border-radius: var(--suite-radius-sm, 6px);
+	padding: 0.55rem 0.7rem;
+	margin-bottom: 0.45rem;
+	transition: border-color 0.15s ease, background 0.15s ease;
+}
+.mn-app-shell .mn-backlink-card:hover,
+.mn-app-shell .mn-unlinked-row:hover {
+	border-color: var(--suite-border-control, var(--suite-border-subtle));
+	background: var(--suite-surface-hover);
+}
+.mn-app-shell .mn-backlink-card-header,
+.mn-app-shell .mn-unlinked-row-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+}
+.mn-app-shell .mn-backlink-title {
+	font-weight: 600;
+	font-size: 0.84rem;
+	color: var(--suite-fg-primary);
+	text-decoration: none;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.mn-app-shell .mn-backlink-title:hover {
+	color: var(--suite-accent);
+}
+.mn-app-shell .mn-backlink-date {
+	font-size: 0.72rem;
+	flex-shrink: 0;
+}
+.mn-app-shell .mn-backlink-snippet {
+	margin-top: 0.3rem;
+	font-size: 0.78rem;
+	line-height: 1.4;
+	color: var(--suite-fg-muted);
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+.mn-app-shell .mn-unlinked-section {
+	margin-top: 1rem;
+	padding-top: 0.75rem;
+	border-top: 1px solid var(--suite-border-subtle);
+}
+.mn-app-shell .mn-unlinked-toggle {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	width: 100%;
+	padding: 0.2rem 0;
+	margin-bottom: 0.4rem;
+	cursor: pointer;
+}
+.mn-app-shell .mn-unlinked-heading {
+	margin: 0;
+}
+.mn-app-shell .mn-unlinked-link-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.2rem;
+	padding: 0.15rem 0.45rem;
+	font-size: 0.72rem;
+	min-height: 24px;
+	flex-shrink: 0;
+}
+
+/* =============================================================================
+   Wave 3C: Zen / Focus Mode, Outline Scrollspy & Shortcut Modal
+   ============================================================================= */
+.mn-app-shell.mn-zen-mode .mn-topbar,
+.mn-app-shell.mn-zen-mode .mn-panel-left,
+.mn-app-shell.mn-zen-mode .mn-panel-right,
+.mn-app-shell.mn-zen-mode .mn-pinned-tiddler-bar {
+	display: none !important;
+}
+.mn-app-shell.mn-zen-mode .mn-workspace-grid {
+	grid-template-columns: 0px minmax(0, 1fr) 0px;
+}
+.mn-app-shell.mn-zen-mode .mn-story-container {
+	min-height: 100dvh;
+	padding-top: 3.5rem;
+}
+.mn-app-shell .mn-zen-exit-pill {
+	position: fixed;
+	top: 1rem;
+	right: 1.25rem;
+	z-index: 430;
+	opacity: 0.22;
+	background: var(--suite-surface-elevated, var(--mn-bg-elevated));
+	color: var(--suite-fg-primary, var(--mn-text-primary));
+	border: 1px solid var(--suite-border-control, var(--mn-border-subtle));
+	transition: opacity 150ms ease;
+}
+.mn-app-shell .mn-zen-exit-pill:hover,
+.mn-app-shell .mn-zen-exit-pill:focus-visible {
+	opacity: 1;
+}
+.mn-app-shell .mn-outline-item.mn-outline-active {
+	color: var(--suite-accent, var(--mn-accent));
+	background: var(--suite-accent-bg, var(--mn-accent-soft));
+	border-left: 2px solid var(--suite-accent, var(--mn-accent));
+	font-weight: 600;
+}
+@media (forced-colors: active) {
+	.mn-app-shell .mn-outline-item.mn-outline-active {
+		outline: 2px solid Highlight;
+	}
+}
+.mn-app-shell .mn-shortcut-backdrop {
+	position: fixed;
+	inset: 0;
+	z-index: 520;
+	background: rgba(0, 0, 0, 0.45);
+}
+.mn-app-shell .mn-shortcut-modal {
+	position: fixed;
+	top: 50%;
+	left: 50%;
+	transform: translate(-50%, -50%);
+	z-index: 520;
+	width: min(560px, calc(100vw - 2rem));
+	max-height: min(80dvh, 640px);
+	display: flex;
+	flex-direction: column;
+	background: var(--suite-surface-primary, var(--mn-bg-surface));
+	color: var(--suite-fg-primary, var(--mn-text-primary));
+	border: 1px solid var(--suite-border-control, var(--mn-border-subtle));
+	border-radius: var(--mn-radius-md, 12px);
+	box-shadow: var(--suite-shadow-lg, 0 16px 40px rgba(0, 0, 0, 0.28));
+	overflow: hidden;
+}
+.mn-app-shell .mn-shortcut-modal-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 0.9rem 1.15rem;
+	border-bottom: 1px solid var(--suite-border-subtle, var(--mn-border-subtle));
+}
+.mn-app-shell .mn-shortcut-modal-title {
+	margin: 0;
+	font-size: 1rem;
+	font-weight: 600;
+}
+.mn-app-shell .mn-shortcut-modal-body {
+	padding: 0.9rem 1.15rem 1.15rem;
+	overflow-y: auto;
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+}
+.mn-app-shell .mn-shortcut-group-heading {
+	margin: 0 0 0.45rem;
+	font-size: 0.74rem;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	color: var(--suite-fg-muted, var(--mn-text-muted));
+}
+.mn-app-shell .mn-shortcut-list {
+	margin: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 0.35rem;
+}
+.mn-app-shell .mn-shortcut-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	padding: 0.3rem 0;
+	font-size: 0.86rem;
+}
+.mn-app-shell .mn-shortcut-desc {
+	display: flex;
+	align-items: center;
+	gap: 0.45rem;
+	min-width: 0;
+}
+.mn-app-shell .mn-shortcut-category {
+	font-size: 0.72rem;
+	padding: 0.1rem 0.4rem;
+	border-radius: 999px;
+	background: var(--suite-surface-hover, var(--mn-bg-elevated));
+	color: var(--suite-fg-muted, var(--mn-text-muted));
+}
+.mn-app-shell .mn-shortcut-keys {
+	margin: 0;
+	flex-shrink: 0;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.2rem;
+	color: var(--suite-fg-muted, var(--mn-text-muted));
+}
+.mn-app-shell .mn-shortcut-keys kbd {
+	font-family: inherit;
+	font-size: 0.76rem;
+	padding: 0.14rem 0.42rem;
+	border-radius: 5px;
+	background: var(--suite-surface-elevated, var(--mn-bg-elevated));
+	color: var(--suite-fg-primary, var(--mn-text-primary));
+	border: 1px solid var(--suite-border-control, var(--mn-border-subtle));
+}
+
+
+
+/* Wave 4A: Mobile Bottom Sheets v2, Two-Tier BottomBar & MobilePillStrip */
+.mn-app-shell .mn-backdrop-dismiss {
+	touch-action: none;
+}
+
+.mn-app-shell .mn-bottom-sheet {
+	transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.mn-app-shell .mn-bottom-sheet.mn-bottom-sheet-dragging {
+	transition: none;
+	user-select: none;
+}
+
+.mn-app-shell .mn-bottom-sheet-handle {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0.2rem 0 0.55rem;
+	cursor: grab;
+	touch-action: none;
+}
+
+.mn-app-shell .mn-bottom-sheet-grabber {
+	width: 36px;
+	height: 4px;
+	border-radius: var(--mn-radius-pill, 999px);
+	background: var(--mn-border-strong);
+}
+
+.mn-app-shell .mn-sheet-context .mn-inspector-top-heading,
+.mn-app-shell .mn-sheet-context .mn-inspector-focus-card {
+	display: none;
+}
+
+.mn-app-shell .mn-bottom-sheet-search {
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px) + var(--mn-kb-offset, 0px));
+	max-height: min(86dvh, calc(var(--mn-vvh, 100dvh) - 2.5rem));
+}
+
+.mn-app-shell .mn-bottom-sheet-search .mn-bottom-sheet-header {
+	position: static;
+	margin-top: 0;
+	padding-top: 0.25rem;
+	flex-shrink: 0;
+}
+
+.mn-app-shell .mn-mobile-search-results {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	margin: 0.5rem 0;
+}
+
+.mn-app-shell .mn-mobile-search-results .mn-search-dropdown {
+	position: static;
+	width: 100%;
+	max-height: none;
+	box-shadow: none;
+	border: none;
+	background: transparent;
+}
+
+.mn-app-shell .mn-mobile-search-input-bar {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	flex-shrink: 0;
+	padding-top: 0.65rem;
+	border-top: 1px solid var(--mn-border-hairline);
+	background: var(--mn-bg-surface);
+}
+
+.mn-app-shell .mn-mobile-search-input-bar .mn-search-input-label {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.mn-app-shell .mn-mobile-search-input-bar .mn-mobile-search-input {
+	width: 100%;
+	min-height: 44px;
+	font-size: max(1rem, var(--suite-text-base, 1rem));
+}
+
+.mn-app-shell .mn-mobile-search-clear-btn,
+.mn-app-shell .mn-bottom-sheet-search .mn-search-scope-pill,
+.mn-app-shell .mn-bottom-sheet-search .mn-search-close-btn {
+	min-width: 44px;
+	min-height: 44px;
+}
+
+.mn-app-shell .mn-mobile-bar-slot-item {
+	display: flex;
+	flex: 1 1 0;
+	min-width: 44px;
+	min-height: 44px;
+	align-items: stretch;
+	justify-content: center;
+}
+
+.mn-app-shell .mn-mobile-bar-slot-item > button {
+	width: 100%;
+	min-width: 44px;
+	min-height: 44px;
+}
+
+.mn-app-shell .mn-sheet-quick-shortcuts {
+	margin: 0.75rem 0 0.25rem;
+	padding-bottom: 0.75rem;
+	border-bottom: 1px solid var(--mn-border-hairline);
+}
+
+.mn-app-shell .mn-sheet-section-heading {
+	margin-bottom: 0.5rem;
+}
+
+.mn-app-shell .mn-sheet-shortcuts-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+
+.mn-app-shell .mn-sheet-shortcut-item button {
+	min-height: 44px;
+	min-width: 44px;
+}
+
+.mn-app-shell .mn-mobile-pill-strip {
+	scroll-snap-type: x proximity;
+	-webkit-mask-image: linear-gradient(to right, transparent 0, #000 12px, #000 calc(100% - 16px), transparent 100%);
+	mask-image: linear-gradient(to right, transparent 0, #000 12px, #000 calc(100% - 16px), transparent 100%);
+}
+
+@media (max-width: 1023px) {
+	.mn-app-shell .mn-mobile-tab-chip {
+		min-height: 44px;
+		scroll-snap-align: center;
+	}
+
+	.mn-app-shell .mn-mobile-tab-chip > button.mn-mobile-tab-title {
+		min-height: 44px;
+	}
+
+	.mn-app-shell .mn-mobile-tab-chip > button.mn-mobile-tab-close {
+		min-width: 44px;
+		min-height: 44px;
+	}
+}
+
+.mn-app-shell .mn-mobile-pull-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	margin-left: auto;
+	flex-shrink: 0;
+}
+
+.mn-app-shell .mn-mobile-pull-action-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3rem;
+	min-width: 44px;
+	min-height: 44px;
+	padding: 0 0.75rem;
+	border-radius: var(--mn-radius-pill, 999px);
+	color: var(--mn-text-main);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mn-app-shell .mn-bottom-sheet {
+		transition: none;
+	}
+}
+
+@media (forced-colors: active) {
+	.mn-app-shell .mn-bottom-sheet {
+		border-top: 2px solid CanvasText;
+	}
+
+	.mn-app-shell .mn-bottom-sheet-grabber {
+		background: CanvasText;
+	}
+}
+
+/* RFC-M2: Keyboard-Aware Floating Mobile Wikitext Toolbar (z-index: 490) */
+.mn-app-shell .mn-mobile-editor-bar {
+	display: none;
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
+	z-index: 490;
+	height: 46px;
+	box-sizing: border-box;
+	transform: translate3d(0, calc(var(--mn-kb-bar-top, 100dvh) - 46px), 0);
+	background: color-mix(in oklab, var(--mn-bg-surface) 96%, transparent);
+	backdrop-filter: blur(16px);
+	-webkit-backdrop-filter: blur(16px);
+	border-top: 1px solid var(--mn-border-subtle);
+	box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.08);
+	align-items: center;
+	padding-left: env(safe-area-inset-left, 0px);
+	padding-right: env(safe-area-inset-right, 0px);
+	will-change: transform;
+}
+
+.mn-app-shell.mn-is-mobile.mn-kb-editing .mn-mobile-editor-bar {
+	display: flex;
+}
+
+.mn-app-shell.mn-is-mobile.mn-kb-open .mn-mobile-bottombar {
+	transform: translateY(110%);
+	opacity: 0;
+	pointer-events: none;
+}
+
+.mn-app-shell .mn-mobile-editor-bar-scroll {
+	display: flex;
+	align-items: center;
+	gap: 0.15rem;
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow-x: auto;
+	scrollbar-width: none;
+	-webkit-overflow-scrolling: touch;
+	touch-action: pan-x;
+	padding: 0 0.25rem;
+}
+
+.mn-app-shell .mn-mobile-editor-bar-scroll::-webkit-scrollbar {
+	display: none;
+}
+
+.mn-app-shell .mn-mobile-editor-bar-pinned {
+	display: flex;
+	align-items: center;
+	gap: 0.15rem;
+	flex: 0 0 auto;
+	padding: 0 0.25rem;
+	border-left: 1px solid var(--mn-border-hairline);
+}
+
+.mn-app-shell .mn-mobile-editor-bar .mn-mobile-ed-btn {
+	min-width: 44px;
+	min-height: 44px;
+	padding: 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 auto;
+	border-radius: var(--mn-radius-sm);
+	background: transparent;
+	border: 1px solid transparent;
+	color: var(--mn-text-main);
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+	transition: background var(--mn-transition), color var(--mn-transition);
+}
+
+.mn-app-shell .mn-mobile-editor-bar .mn-mobile-ed-btn:hover,
+.mn-app-shell .mn-mobile-editor-bar .mn-mobile-ed-btn:focus-visible {
+	background: var(--mn-accent-soft);
+	color: var(--mn-accent);
+}
+
+.mn-app-shell .mn-mobile-editor-bar .mn-mobile-ed-btn:active {
+	background: var(--mn-accent-soft);
+	color: var(--mn-accent);
+	transform: scale(0.95);
+}
+
+.mn-app-shell .mn-mobile-editor-bar .mn-mobile-ed-btn-save {
+	background: var(--mn-accent-solid, var(--mn-accent));
+	color: var(--suite-fg-on-accent, #ffffff);
+	border-color: transparent;
+}
+
+.mn-app-shell .mn-mobile-editor-bar .mn-mobile-ed-btn-save:hover,
+.mn-app-shell .mn-mobile-editor-bar .mn-mobile-ed-btn-save:focus-visible {
+	background: var(--mn-accent-solid, var(--mn-accent));
+	color: var(--suite-fg-on-accent, #ffffff);
+	filter: brightness(1.06);
+}
+
+@media (forced-colors: active) {
+	.mn-app-shell .mn-mobile-editor-bar {
+		border-top: 2px solid CanvasText;
+		background: Canvas;
+	}
+
+	.mn-app-shell .mn-mobile-editor-bar .mn-mobile-ed-btn {
+		border-color: ButtonBorder;
+		color: ButtonText;
+	}
+
+	.mn-app-shell .mn-mobile-editor-bar .mn-mobile-ed-btn-save {
+		background: Highlight;
+		color: HighlightText;
+	}
+}
+
+
+
+/*-----------------------------------------------------------------------------
+  Hover Link Preview Popover (RFC-04a, Desktop Only, z-index: 465)
+-----------------------------------------------------------------------------*/
+.mn-app-shell .mn-link-preview-popover {
+	position: fixed;
+	left: var(--mn-preview-x, 16px);
+	top: var(--mn-preview-y, 16px);
+	z-index: 465;
+	width: min(360px, calc(100vw - 32px));
+	max-height: min(340px, calc(100dvh - 32px));
+	display: flex;
+	flex-direction: column;
+	background: var(--suite-surface-primary);
+	color: var(--suite-fg-primary);
+	border: 1px solid var(--suite-border-subtle);
+	border-radius: var(--suite-radius-lg);
+	box-shadow: var(--suite-shadow-lg);
+	overflow: hidden;
+	font-family: var(--suite-font-sans);
+}
+
+.mn-app-shell.mn-is-mobile .mn-link-preview-popover {
+	display: none !important;
+}
+
+@media (hover: none), (pointer: coarse) {
+	.mn-app-shell .mn-link-preview-popover {
+		display: none !important;
+	}
+}
+
+.mn-app-shell .mn-link-preview-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--suite-space-2);
+	padding: 0.55rem 0.75rem;
+	background: var(--suite-surface-card);
+	border-bottom: 1px solid var(--suite-border-hairline);
+	flex-shrink: 0;
+}
+
+.mn-app-shell .mn-link-preview-title-wrap {
+	min-width: 0;
+	flex: 1 1 auto;
+}
+
+.mn-app-shell .mn-link-preview-title {
+	display: block;
+	font-size: var(--suite-text-sm);
+	font-weight: 600;
+	color: var(--suite-fg-primary);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.mn-app-shell .mn-link-preview-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+	flex-shrink: 0;
+}
+
+.mn-app-shell .mn-link-preview-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.25rem;
+	min-block-size: 26px;
+	padding-inline: 0.45rem;
+	border-radius: var(--suite-radius-sm);
+	border: 1px solid var(--suite-border-control);
+	background: var(--suite-surface-primary);
+	color: var(--suite-fg-secondary);
+	font-size: var(--suite-text-xs);
+	font-weight: 500;
+	cursor: pointer;
+	transition: background var(--mn-transition), color var(--mn-transition), border-color var(--mn-transition);
+}
+
+.mn-app-shell .mn-link-preview-close-btn {
+	padding-inline: 0.3rem;
+}
+
+.mn-app-shell .mn-link-preview-btn:hover:not(:disabled):not([aria-disabled="true"]) {
+	background: var(--suite-surface-hover);
+	color: var(--suite-fg-primary);
+	border-color: var(--suite-accent);
+}
+
+.mn-app-shell .mn-link-preview-btn:focus-visible {
+	outline: 2px solid var(--suite-accent);
+	outline-offset: 2px;
+}
+
+.mn-app-shell .mn-link-preview-meta {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 0.35rem;
+	padding: 0.4rem 0.75rem;
+	background: var(--suite-surface-subtle);
+	border-bottom: 1px solid var(--suite-border-hairline);
+	font-size: var(--suite-text-xs);
+	color: var(--suite-fg-muted);
+	flex-shrink: 0;
+}
+
+.mn-app-shell .mn-link-preview-date {
+	font-variant-numeric: tabular-nums;
+}
+
+.mn-app-shell .mn-link-preview-badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 0.08rem 0.4rem;
+	border-radius: var(--suite-radius-pill);
+	background: var(--suite-status-info-bg);
+	color: var(--suite-status-info-fg);
+	border: 1px solid var(--suite-status-info-border);
+	font-weight: 600;
+	font-size: 0.7rem;
+}
+
+.mn-app-shell .mn-link-preview-tag {
+	display: inline-flex;
+	align-items: center;
+	padding: 0.08rem 0.42rem;
+	border-radius: var(--suite-radius-pill);
+	background: var(--mn-tag-bg);
+	color: var(--mn-tag-fg);
+	font-size: 0.7rem;
+	font-weight: 500;
+}
+
+.mn-app-shell .mn-link-preview-body {
+	position: relative;
+	padding: 0.65rem 0.8rem 0.85rem;
+	overflow-y: auto;
+	font-size: var(--suite-text-sm);
+	line-height: var(--suite-leading-normal);
+	color: var(--suite-fg-primary);
+	overscroll-behavior: contain;
+}
+
+.mn-app-shell .mn-link-preview-body > :first-child {
+	margin-top: 0;
+}
+
+.mn-app-shell .mn-link-preview-body > :last-child {
+	margin-bottom: 0;
+}
+
+.mn-app-shell .mn-link-preview-excerpt {
+	margin: 0;
+	color: var(--suite-fg-secondary);
+	line-height: var(--suite-leading-relaxed);
+}
+
+.mn-app-shell .mn-link-preview-empty {
+	margin: 0;
+	font-style: italic;
+}
+
+html:has(.mn-app-shell.mn-is-mobile.mn-has-pull-action),
+html:has(.mn-app-shell.mn-is-mobile.mn-pull-search-enabled) {
+	overscroll-behavior-y: contain;
+}
+
+.mn-app-shell .mn-pull-search-indicator {
+	position: fixed;
+	top: calc(var(--mn-topbar-height, 54px) + env(safe-area-inset-top, 0px) + 0.5rem);
+	left: 50%;
+	z-index: 405;
+	transform: translate(-50%, -10px);
+	opacity: 0;
+	pointer-events: none;
+	padding: 0.4rem 0.9rem;
+	border-radius: var(--mn-radius-pill, 999px);
+	background: var(--mn-bg-surface);
+	color: var(--mn-text-muted);
+	border: 1px solid var(--suite-border-control, var(--mn-border-strong));
+	box-shadow: var(--mn-shadow-md, 0 4px 12px rgba(15, 23, 42, 0.12));
+	font-size: var(--suite-text-xs, 0.78rem);
+	font-weight: 600;
+	white-space: nowrap;
+	transition: opacity 140ms ease, transform 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.mn-app-shell .mn-pull-search-indicator.mn-pull-search-indicator-visible {
+	opacity: 1;
+}
+
+.mn-app-shell .mn-pull-search-indicator.mn-pull-search-indicator-ready {
+	color: var(--mn-accent);
+	border-color: var(--mn-accent);
+	background: var(--mn-accent-soft, var(--mn-bg-surface));
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mn-app-shell .mn-pull-search-indicator {
+		transition: none;
+		transform: translate(-50%, 0);
+	}
+}
+
+@media (forced-colors: active) {
+	.mn-app-shell .mn-pull-search-indicator {
+		border: 2px solid CanvasText;
+		background: Canvas;
+		color: CanvasText;
+	}
+}
+
+/*-----------------------------------------------------------------------------
+  Wave 5A: Desktop Open-Notes Tab Bar & 2-Column Split View
+-----------------------------------------------------------------------------*/
+.mn-app-shell {
+	--mn-tabbar-height: 0px;
+}
+
+.mn-app-shell.mn-is-desktop:not(.mn-zen-mode):has(.mn-desktop-tabbar) {
+	--mn-tabbar-height: 38px;
+}
+
+.mn-app-shell .mn-desktop-tabbar {
+	position: sticky;
+	top: var(--mn-topbar-height);
+	z-index: 416;
+	display: flex;
+	align-items: center;
+	height: var(--mn-tabbar-height, 38px);
+	width: calc(100% + 4rem);
+	margin-top: -2.25rem;
+	margin-left: -2rem;
+	margin-right: -2rem;
+	margin-bottom: 1.5rem;
+	padding: 0 1rem;
+	background: color-mix(in oklab, var(--suite-surface-subtle, var(--mn-bg-surface)) 92%, transparent);
+	backdrop-filter: blur(14px);
+	-webkit-backdrop-filter: blur(14px);
+	border-bottom: 1px solid var(--suite-border-subtle, var(--mn-border-hairline));
+	box-sizing: border-box;
+	overflow-x: auto;
+	overflow-y: hidden;
+	scrollbar-width: none;
+}
+
+.mn-app-shell .mn-desktop-tabbar::-webkit-scrollbar {
+	display: none;
+}
+
+.mn-app-shell .mn-desktop-tabbar-list {
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+	min-width: 0;
+	height: 100%;
+}
+
+.mn-app-shell .mn-desktop-tab-slot {
+	display: inline-flex;
+	align-items: center;
+	height: 100%;
+	flex-shrink: 0;
+}
+
+.mn-app-shell .mn-desktop-tab {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.2rem;
+	max-width: 210px;
+	height: 28px;
+	padding-inline: 0.55rem 0.3rem;
+	border-radius: var(--suite-radius-sm, var(--mn-radius-sm));
+	border: 1px solid transparent;
+	background: transparent;
+	color: var(--suite-fg-muted, var(--mn-text-muted));
+	font-size: 0.8rem;
+	transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.mn-app-shell .mn-desktop-tab:hover {
+	background: var(--suite-surface-hover, var(--mn-bg-hover));
+	color: var(--suite-fg-primary, var(--mn-text-primary));
+}
+
+.mn-app-shell .mn-desktop-tab.mn-desktop-tab-active {
+	background: var(--suite-surface-primary, var(--mn-bg-surface));
+	color: var(--suite-fg-primary, var(--mn-text-primary));
+	border-color: var(--suite-border-control, var(--mn-border-subtle));
+	font-weight: 500;
+}
+
+.mn-app-shell .mn-desktop-tab-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3rem;
+	min-width: 0;
+	height: 100%;
+	color: inherit;
+	cursor: pointer;
+}
+
+.mn-app-shell .mn-desktop-tab-btn:focus-visible,
+.mn-app-shell .mn-desktop-tab-close:focus-visible {
+	outline: 2px solid var(--suite-accent, var(--mn-accent));
+	outline-offset: 2px;
+	border-radius: var(--suite-radius-xs, 4px);
+}
+
+.mn-app-shell .mn-desktop-tab-label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.mn-app-shell .mn-desktop-tab-draft {
+	font-size: 0.62rem;
+	padding: 0.05rem 0.3rem;
+	flex-shrink: 0;
+}
+
+.mn-app-shell .mn-desktop-tab-close {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 20px;
+	height: 20px;
+	border-radius: 4px;
+	color: inherit;
+	opacity: 0.65;
+	flex-shrink: 0;
+	cursor: pointer;
+}
+
+.mn-app-shell .mn-desktop-tab-close:hover:not(:disabled):not([aria-disabled="true"]) {
+	opacity: 1;
+	background: color-mix(in oklab, var(--suite-fg-primary, var(--mn-text-primary)) 12%, transparent);
+}
+
+.mn-app-shell .mn-desktop-tab-drop-end {
+	min-width: 24px;
+	height: 100%;
+	flex: 1 0 24px;
+}
+
+/* Sticky offset coordination so PinnedTiddlerBar never overlaps DesktopTabBar */
+.mn-app-shell.mn-is-desktop:has(.mn-desktop-tabbar) .mn-pinned-tiddler-bar {
+	top: calc(var(--mn-topbar-height) + var(--mn-tabbar-height, 0px));
+	margin-top: -1.5rem;
+}
+
+.mn-app-shell.mn-zen-mode .mn-desktop-tabbar {
+	display: none !important;
+}
+
+/* 2-Column Split View */
+.mn-app-shell .mn-split-grid {
+	display: block;
+	width: 100%;
+	min-width: 0;
+}
+
+.mn-app-shell .mn-split-primary {
+	min-width: 0;
+}
+
+.mn-app-shell.mn-split-active.mn-left-collapsed:not(.mn-right-collapsed) .mn-workspace-grid {
+	grid-template-columns: 0px minmax(0, 1fr) var(--mn-right-width, 272px);
+}
+
+.mn-app-shell.mn-split-active.mn-right-collapsed:not(.mn-left-collapsed) .mn-workspace-grid {
+	grid-template-columns: var(--mn-left-width, 272px) minmax(0, 1fr) 0px;
+}
+
+.mn-app-shell.mn-split-active .mn-split-grid.mn-split-grid-active {
+	display: grid;
+	grid-template-columns: minmax(340px, var(--mn-split-ratio, 50%)) 10px minmax(340px, 1fr);
+	align-items: start;
+	gap: 0;
+}
+
+.mn-app-shell .mn-resizer.mn-split-resizer {
+	position: sticky;
+	top: calc(var(--mn-topbar-height) + var(--mn-tabbar-height, 0px));
+	left: auto;
+	right: auto;
+	width: 10px;
+	height: calc(100dvh - var(--mn-topbar-height) - var(--mn-tabbar-height, 0px));
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	cursor: col-resize;
+	z-index: 210;
+}
+
+.mn-app-shell .mn-split-pane {
+	position: sticky;
+	top: calc(var(--mn-topbar-height) + var(--mn-tabbar-height, 0px));
+	height: calc(100dvh - var(--mn-topbar-height) - var(--mn-tabbar-height, 0px));
+	overflow-y: auto;
+	min-width: 0;
+	border-left: 1px solid var(--suite-border-subtle, var(--mn-border-hairline));
+	background: var(--suite-surface-primary, var(--mn-bg-surface));
+	box-sizing: border-box;
+	container: suite-view / inline-size;
+}
+
+.mn-app-shell .mn-split-pane-header {
+	position: sticky;
+	top: 0;
+	z-index: 25;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	min-height: 44px;
+	padding: 0.4rem 0.9rem;
+	background: color-mix(in oklab, var(--suite-surface-primary, var(--mn-bg-surface)) 92%, transparent);
+	backdrop-filter: blur(12px);
+	-webkit-backdrop-filter: blur(12px);
+	border-bottom: 1px solid var(--suite-border-subtle, var(--mn-border-hairline));
+}
+
+.mn-app-shell .mn-split-pane-title-group {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	min-width: 0;
+	flex: 1 1 auto;
+}
+
+.mn-app-shell .mn-split-pane-title {
+	font-size: 0.88rem;
+	font-weight: 600;
+	color: var(--suite-fg-primary, var(--mn-text-primary));
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.mn-app-shell .mn-split-pane-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+	flex-shrink: 0;
+}
+
+.mn-app-shell .mn-split-action-btn {
+	min-block-size: 28px;
+	padding: 0.2rem 0.45rem;
+	border-color: var(--suite-border-control, var(--mn-border-subtle));
+}
+
+.mn-app-shell .mn-split-action-btn:focus-visible {
+	outline: 2px solid var(--suite-accent, var(--mn-accent));
+	outline-offset: 2px;
+}
+
+.mn-app-shell .mn-split-pane-body {
+	padding: 1rem 1.25rem 2.5rem;
+}
+
+.mn-app-shell .mn-split-pane-body .tc-tiddler-frame {
+	width: 100%;
+	max-width: 100%;
+	margin: 0;
+	box-shadow: none;
+	border: none;
+	padding: 0;
+}
+
+/* Responsive collapse below 1200px */
+@media (max-width: 1199px) {
+	.mn-app-shell.mn-split-active .mn-split-grid.mn-split-grid-active {
+		display: block;
+	}
+
+	.mn-app-shell .mn-resizer.mn-split-resizer,
+	.mn-app-shell .mn-split-pane {
+		display: none !important;
+	}
+}
+
 
 @media (prefers-reduced-motion: reduce) {
 	.mn-app-shell,

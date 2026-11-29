@@ -4,14 +4,16 @@ list-after: $:/core/ui/ViewTemplate/subtitle
 type: text/vnd.tiddlywiki
 
 \whitespace trim
-\function .prop-fields() [{!!ss-fields}!is[blank]] ~[{!!mn-fields}!is[blank]] ~[{$:/config/slipstream/default-property-fields}!is[blank]else[status priority mood rating media-type creator due-date]]
-\function .present-prop-fields() [enlist<.prop-fields>] :filter[all[current]has<currentTiddler>]
+\function .prop-fields(tid) [<tid>get[ss-fields]!is[blank]] ~[<tid>get[mn-fields]!is[blank]] ~[{$:/config/slipstream/default-property-fields}!is[blank]else[status priority mood rating media-type creator due-date]]
+\function .present-prop-fields(tid) [.prop-fields<tid>enlist-input[]] :filter[<tid>get<currentTiddler>trim[]!is[blank]]
 
-<%if [.present-prop-fields[]count[]compare:number:gt[0]] %>
+<%if [{$:/layout}match[$:/plugins/mblackman/slipstream/ui/Layout]then<currentTiddler>] :filter[.present-prop-fields<currentTiddler>limit[1]] %>
 	<div class="mn-object-prop-bar">
-		<$list filter="[.present-prop-fields[]]" variable="propField">
+		<$list filter="[.present-prop-fields<currentTiddler>]" variable="propField">
 			<$ss.prop-pill
+				tiddler=<<currentTiddler>>
 				field=<<propField>>
+				type={{{ [[$:/config/slipstream/field-types/]addsuffix<propField>get[text]!is[blank]else[auto]] }}}
 				values={{{ [[$:/config/slipstream/field-options/]addsuffix<propField>get[text]] }}}
 			/>
 		</$list>
