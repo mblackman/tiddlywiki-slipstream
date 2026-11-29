@@ -7,59 +7,119 @@ type: text/vnd.tiddlywiki
 <!-- Global Active Tiddler Function: evaluates focused open tiddler in StoryList, falling back to first open note -->
 \function .active-tiddler() [list[$:/StoryList]match{$:/HistoryList!!current-tiddler}] ~[list[$:/StoryList]first[]]
 
+<!-- Inline Vector Icon Procedures (Zero Font/Glyph Dependency) -->
+\procedure ss-icon-close(size:"14")
+<svg class="mn-svg-icon mn-icon-close" width=<<size>> height=<<size>> viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+\end
+
+\procedure ss-icon-plus(size:"14")
+<svg class="mn-svg-icon mn-icon-plus" width=<<size>> height=<<size>> viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+\end
+
+\procedure ss-icon-arrow-up(size:"13")
+<svg class="mn-svg-icon mn-icon-arrow-up" width=<<size>> height=<<size>> viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+\end
+
+\procedure ss-icon-arrow-down(size:"13")
+<svg class="mn-svg-icon mn-icon-arrow-down" width=<<size>> height=<<size>> viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
+\end
+
+\procedure ss-icon-info(size:"16")
+<svg class="mn-svg-icon mn-icon-info" width=<<size>> height=<<size>> viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+\end
+
+\procedure ss-icon-tip(size:"16")
+<svg class="mn-svg-icon mn-icon-tip" width=<<size>> height=<<size>> viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+\end
+
+\procedure ss-icon-warning(size:"16")
+<svg class="mn-svg-icon mn-icon-warning" width=<<size>> height=<<size>> viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+\end
+
+\procedure ss-icon-danger(size:"16")
+<svg class="mn-svg-icon mn-icon-danger" width=<<size>> height=<<size>> viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+\end
+
+\procedure ss-icon-chevron-right(size:"14")
+<svg class="mn-svg-icon mn-icon-chevron-right" width=<<size>> height=<<size>> viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+\end
+
 <!-- Generic Hero Banner Widget ($ss.hero & $mn.hero) -->
-\widget $ss.hero(title:"", subtitle:"")
-<section class="mn-hero">
-	<div>
+\widget $ss.hero(title:"", subtitle:"", class:"")
+<section class={{{ [[mn-hero]] [<class>!is[blank]] +[join[ ]] }}}>
+	<div class="mn-hero-content">
 		<%if [<title>!is[blank]] %>
-			<h2 style="margin:0;"><$text text=<<title>>/></h2>
+			<h2 class="mn-hero-title"><$text text=<<title>>/></h2>
 		<%endif%>
 		<%if [<subtitle>!is[blank]] %>
-			<div class="mn-prop-label"><$text text=<<subtitle>>/></div>
+			<div class="mn-hero-subtitle mn-prop-label"><$text text=<<subtitle>>/></div>
 		<%endif%>
 		<$slot $name="info"/>
 	</div>
-	<div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+	<div class="mn-hero-actions">
 		<$slot $name="actions"/>
 	</div>
 </section>
 \end $ss.hero
 
-\widget $mn.hero(title:"", subtitle:"")
-<$ss.hero title=<<title>> subtitle=<<subtitle>>>
+\widget $mn.hero(title:"", subtitle:"", class:"")
+<$ss.hero title=<<title>> subtitle=<<subtitle>> class=<<class>>>
 	<$fill $name="info"><$slot $name="info"/></$fill>
 	<$fill $name="actions"><$slot $name="actions"/></$fill>
 </$ss.hero>
 \end $mn.hero
 
 <!-- Generic Responsive Grid Widget ($ss.grid & $mn.grid) -->
-\widget $ss.grid(min:"280px", gap:"1.1rem", wide:"yes")
-<div class={{{ [[mn-grid]] [<wide>match[yes]then[mn-wide-view]] +[join[ ]] }}} style=`--mn-grid-min: $(min)$; --mn-grid-gap: $(gap)$;`>
+\widget $ss.grid(min:"280px", gap:"1.1rem", wide:"yes", class:"")
+<div class={{{ [[mn-grid]] [<wide>match[yes]then[mn-wide-view]] [<class>!is[blank]] +[join[ ]] }}} style=`--mn-grid-min: $(min)$; --mn-grid-gap: $(gap)$;`>
 	<$slot $name="ts-raw"/>
 </div>
 \end $ss.grid
 
-\widget $mn.grid(min:"280px", gap:"1.1rem", wide:"yes")
-<$ss.grid min=<<min>> gap=<<gap>> wide=<<wide>>>
+\widget $mn.grid(min:"280px", gap:"1.1rem", wide:"yes", class:"")
+<$ss.grid min=<<min>> gap=<<gap>> wide=<<wide>> class=<<class>>>
 	<$slot $name="ts-raw"/>
 </$ss.grid>
 \end $mn.grid
 
 <!-- Reusable Card Component ($ss.card & $mn.card) -->
-\widget $ss.card(class:"", badge:"", accent:"")
-<article class={{{ [[mn-card]] [<accent>!is[blank]then[mn-card-accented]] [<class>] +[join[ ]] }}} style={{{ [<accent>!is[blank]addprefix[--mn-card-accent:]addsuffix[;]] }}}>
+\procedure .ss-card-auto-header(title:"", subtitle:"", to:"", tiddler:"", badge:"", variant:"", header:"auto")
+\function .card-target() [<header>!match[none]then<tiddler>!is[blank]] ~[<header>!match[none]then<to>!is[blank]] ~[<header>match[current]then<currentTiddler>!is[blank]] ~[<header>match[auto]then<currentTiddler>!is[blank]!match<storyTiddler>]
+\function .has-auto-title() [<header>!match[none]then<title>!is[blank]then[yes]] ~[.card-target[]!is[blank]then[yes]] ~[[no]]
+<%if [.has-auto-title[]match[yes]] :or[<badge>!is[blank]] %>
 	<header class="mn-card-header">
 		<div class="mn-card-title-group">
-			<$slot $name="header">
-				<$link to=<<currentTiddler>> class="mn-card-title">
-					<$view field="caption"><$view field="title"/></$view>
-				</$link>
-			</$slot>
+			<%if [<header>!match[none]] :and[<title>!is[blank]] %>
+				<%if [<to>!is[blank]] %>
+					<$link to=<<to>> class="mn-card-title"><$text text=<<title>>/></$link>
+				<%elseif [<tiddler>!is[blank]] %>
+					<$link to=<<tiddler>> class="mn-card-title"><$text text=<<title>>/></$link>
+				<%else%>
+					<span class="mn-card-title"><$text text=<<title>>/></span>
+				<%endif%>
+			<%elseif [.card-target[]!is[blank]] %>
+				<$let target=<<.card-target>>>
+					<$link to=<<target>> class="mn-card-title">
+						<$view tiddler=<<target>> field="caption"><$view tiddler=<<target>> field="title"/></$view>
+					</$link>
+				</$let>
+			<%endif%>
+			<%if [<subtitle>!is[blank]] %>
+				<div class="mn-card-subtitle"><$text text=<<subtitle>>/></div>
+			<%endif%>
 		</div>
 		<%if [<badge>!is[blank]] %>
-			<span class="mn-badge"><$text text=<<badge>>/></span>
+			<span class={{{ [[mn-badge]] [<variant>!is[blank]addprefix[mn-badge--]] +[join[ ]] }}}><$text text=<<badge>>/></span>
 		<%endif%>
 	</header>
+<%endif%>
+\end
+
+\widget $ss.card(title:"", subtitle:"", to:"", tiddler:"", class:"", badge:"", variant:"", accent:"", header:"auto")
+<article class={{{ [[mn-card]] [<accent>!is[blank]then[mn-card-accented]] [<variant>!is[blank]addprefix[mn-card--]] [<class>] +[join[ ]] }}} style={{{ [<accent>!is[blank]addprefix[--mn-card-accent:]addsuffix[;]] }}}>
+	<$slot $name="header">
+		<$transclude $variable=".ss-card-auto-header" title=<<title>> subtitle=<<subtitle>> to=<<to>> tiddler=<<tiddler>> badge=<<badge>> variant=<<variant>> header=<<header>>/>
+	</$slot>
 	<div class="mn-card-body">
 		<$slot $name="ts-raw"/>
 	</div>
@@ -69,57 +129,333 @@ type: text/vnd.tiddlywiki
 </article>
 \end $ss.card
 
-\widget $mn.card(class:"", badge:"", accent:"")
-<$ss.card class=<<class>> badge=<<badge>> accent=<<accent>>>
-	<$fill $name="header">
-		<$slot $name="header">
-			<$link to=<<currentTiddler>> class="mn-card-title">
-				<$view field="caption"><$view field="title"/></$view>
-			</$link>
-		</$slot>
-	</$fill>
-	<$slot $name="ts-raw"/>
-	<$fill $name="footer"><$slot $name="footer"/></$fill>
-</$ss.card>
+\widget $mn.card(title:"", subtitle:"", to:"", tiddler:"", class:"", badge:"", variant:"", accent:"", header:"auto")
+<article class={{{ [[mn-card]] [<accent>!is[blank]then[mn-card-accented]] [<variant>!is[blank]addprefix[mn-card--]] [<class>] +[join[ ]] }}} style={{{ [<accent>!is[blank]addprefix[--mn-card-accent:]addsuffix[;]] }}}>
+	<$slot $name="header">
+		<$transclude $variable=".ss-card-auto-header" title=<<title>> subtitle=<<subtitle>> to=<<to>> tiddler=<<tiddler>> badge=<<badge>> variant=<<variant>> header=<<header>>/>
+	</$slot>
+	<div class="mn-card-body">
+		<$slot $name="ts-raw"/>
+	</div>
+	<footer class="mn-card-footer">
+		<$slot $name="footer"/>
+	</footer>
+</article>
 \end $mn.card
 
-<!-- Inline Property Pill ($ss.prop-pill & $mn.prop-pill) -->
-\widget $ss.prop-pill(field:"status", label:"", values:"", name:"", value:"")
-<div class="mn-prop-pill">
-	<span class="mn-prop-label"><$text text={{{ [<name>!is[blank]else<label>!is[blank]else<field>] }}}/>:</span>
-	<%if [<value>!is[blank]] %>
-		<span class="mn-prop-value"><$text text=<<value>>/></span>
-	<%elseif [<values>!is[blank]] %>
-		<$select field=<<field>> class="mn-prop-select">
-			<$list filter="[enlist<values>]" variable="opt">
-				<option value=<<opt>>><$text text=<<opt>>/></option>
-			</$list>
-		</$select>
-	<%else%>
-		<span class="mn-prop-value"><$view field=<<field>>/></span>
-	<%endif%>
-</div>
+<!-- Inline Typed Property Pill ($ss.prop-pill & $mn.prop-pill) -->
+\function .ss-prop-status-tone(val)
+[<val>lowercase[]regexp[^(done|complete|completed|stable|published|resolved)$]then[success]]
+~[<val>lowercase[]regexp[^(blocked|urgent|critical|high|overdue|danger|failed)$]then[danger]]
+~[<val>lowercase[]regexp[^(waiting|review|in-review|medium|pending|warning|draft)$]then[warning]]
+~[<val>lowercase[]regexp[^(active|in-progress|in progress|open|info|planned)$]then[info]]
+\end
+
+\function .ss-prop-resolve-type(type, field, values, rawVal)
+[<type>!is[blank]!match[auto]lowercase[]]
+~[[$:/config/slipstream/field-types/]addsuffix<field>get[text]!is[blank]lowercase[]]
+~[<field>lowercase[]regexp[^(due|.*-date)$]then[date]]
+~[<field>lowercase[]regexp[^(status|priority)$]then[status]]
+~[<values>!is[blank]then[select]]
+~[<rawVal>lowercase[]regexp[^(yes|no|true|false)$]then[checkbox]]
+~[<rawVal>regexp[\[\[]then[links]]
+~[[text]]
+\end
+
+\widget $ss.prop-pill(field:"status", label:"", values:"", name:"", value:"", tiddler:"", type:"auto", class:"")
+<$let
+	targetTid={{{ [<tiddler>!is[blank]else<currentTiddler>] }}}
+	displayLabel={{{ [<name>!is[blank]else<label>!is[blank]else<field>] }}}
+	rawVal={{{ [<value>!is[blank]] ~[<targetTid>get<field>] }}}
+	isStatic={{{ [<value>!is[blank]then[yes]else[no]] }}}
+	resolvedType={{{ [<isStatic>match[yes]] :then[<type>!is[blank]!match[auto]lowercase[]] ~[<isStatic>match[yes]then<name>lowercase[]regexp[^(status|priority)$]then[status]] ~[<isStatic>match[yes]then[text]] ~[.ss-prop-resolve-type<type>,<field>,<values>,<rawVal>] }}}
+	statusTone={{{ [<resolvedType>match[status]then<rawVal>] :map[.ss-prop-status-tone<currentTiddler>] }}}
+	isInteractive={{{ [<isStatic>match[no]] :then[<values>!is[blank]then[yes]] ~[<isStatic>match[no]] :then[<resolvedType>regexp[^(date|checkbox)$]then[yes]] ~[[no]] }}}
+>
+	<div
+		class={{{ [[mn-prop-pill]] [[mn-prop-pill--]addsuffix<resolvedType>] [<isInteractive>match[yes]then[mn-prop-pill-interactive]] [<class>!is[blank]] +[join[ ]] }}}
+		data-status-tone=<<statusTone>>
+	>
+		<span class="mn-prop-label"><$text text=<<displayLabel>>/>:</span>
+		<%if [<resolvedType>match[date]] %>
+			<%if [<isStatic>match[yes]] %>
+				<span class="mn-prop-value mn-prop-date-value"><$text text=<<value>>/></span>
+			<%else%>
+				<$edit-text tiddler=<<targetTid>> field=<<field>> type="date" tag="input" class="mn-prop-date-input"/>
+			<%endif%>
+		<%elseif [<resolvedType>match[checkbox]] %>
+			<%if [<isStatic>match[yes]] %>
+				<span class="mn-prop-value"><$text text=<<value>>/></span>
+			<%else%>
+				<$checkbox tiddler=<<targetTid>> field=<<field>> checked="yes" unchecked="no" class="mn-prop-checkbox"/>
+			<%endif%>
+		<%elseif [<resolvedType>match[links]] %>
+			<span class="mn-prop-links">
+				<$list filter="[enlist<rawVal>]" variable="linkTarget">
+					<$link to=<<linkTarget>> class="mn-prop-link-chip"><$text text=<<linkTarget>>/></$link>
+				</$list>
+			</span>
+		<%elseif [<resolvedType>match[tags]] %>
+			<span class="mn-prop-tags">
+				<$list filter="[enlist<rawVal>]" variable="tagItem">
+					<span class="mn-prop-tag-chip"><$text text=<<tagItem>>/></span>
+				</$list>
+			</span>
+		<%elseif [<isStatic>match[yes]] %>
+			<span class={{{ [[mn-prop-value]] [<resolvedType>match[status]then[mn-prop-status-badge]] +[join[ ]] }}}><$text text=<<value>>/></span>
+		<%elseif [<values>!is[blank]] %>
+			<$select tiddler=<<targetTid>> field=<<field>> class="mn-prop-select" aria-label=<<displayLabel>>>
+				<$list filter="[enlist<values>]" variable="opt">
+					<option value=<<opt>>><$text text=<<opt>>/></option>
+				</$list>
+			</$select>
+		<%else%>
+			<span class={{{ [[mn-prop-value]] [<resolvedType>match[status]then[mn-prop-status-badge]] +[join[ ]] }}}><$view tiddler=<<targetTid>> field=<<field>>/></span>
+		<%endif%>
+	</div>
+</$let>
 \end $ss.prop-pill
 
-\widget $mn.prop-pill(field:"status", label:"", values:"", name:"", value:"")
-<$ss.prop-pill field=<<field>> label=<<label>> values=<<values>> name=<<name>> value=<<value>>/>
+\widget $mn.prop-pill(field:"status", label:"", values:"", name:"", value:"", tiddler:"", type:"auto", class:"")
+<$ss.prop-pill field=<<field>> label=<<label>> values=<<values>> name=<<name>> value=<<value>> tiddler=<<tiddler>> type=<<type>> class=<<class>>/>
 \end $mn.prop-pill
 
 <!-- Generic Progress Bar Widget ($ss.progress & $mn.progress) -->
-\widget $ss.progress(value:"", done:"0", total:"100", label:"Progress")
+\widget $ss.progress(value:"", done:"0", total:"100", label:"Progress", variant:"accent", class:"")
 \function .actual-done() [<value>!is[blank]else<done>]
-\function .calc-pct() [<total>match[0]then[0]] ~[.actual-done[]multiply[100]divide<total>round[]]
-<div>
-	<div style="display:flex;justify-content:space-between;font-size:0.8rem;">
-		<span class="mn-prop-label"><$text text=<<label>>/> (<$text text=<<.actual-done>>/>/<$text text=<<total>>/>)</span>
-		<strong><$text text=<<.calc-pct>>/>%</strong>
+\function .calc-pct() [<total>compare:number:lteq[0]then[0]] ~[.actual-done[]multiply[100]divide<total>round[]max[0]min[100]]
+\function .progress-variant() [<variant>lowercase[]regexp[^(accent|success|warning|danger|info)$]] ~[[accent]]
+<div class={{{ [[mn-progress]] [[mn-progress--]addsuffix<.progress-variant>] [<class>!is[blank]] +[join[ ]] }}}>
+	<div class="mn-progress-header">
+		<span class="mn-prop-label"><$text text=<<label>>/>&#32;(<$text text=<<.actual-done>>/>/<$text text=<<total>>/>)</span>
+		<strong class="mn-progress-pct"><$text text=<<.calc-pct>>/>%</strong>
 	</div>
-	<div class="mn-progress-track">
+	<div
+		class="mn-progress-track"
+		role="progressbar"
+		aria-valuenow=<<.calc-pct>>
+		aria-valuemin="0"
+		aria-valuemax="100"
+		aria-label=<<label>>
+	>
 		<div class="mn-progress-fill" style=`width: ${ [.calc-pct[]] }$%;`/>
 	</div>
 </div>
 \end $ss.progress
 
-\widget $mn.progress(value:"", done:"0", total:"100", label:"Progress")
-<$ss.progress value=<<value>> done=<<done>> total=<<total>> label=<<label>>/>
+\widget $mn.progress(value:"", done:"0", total:"100", label:"Progress", variant:"accent", class:"")
+<$ss.progress value=<<value>> done=<<done>> total=<<total>> label=<<label>> variant=<<variant>> class=<<class>>/>
 \end $mn.progress
+
+<!-- Callout / Admonition Widget ($ss.callout & $mn.callout) -->
+\procedure .ss-callout-icon(variant:"note")
+<%if [<variant>match[tip]] :or[<variant>match[success]] %>
+	<$transclude $variable="ss-icon-tip" size="16"/>
+<%elseif [<variant>match[warning]] %>
+	<$transclude $variable="ss-icon-warning" size="16"/>
+<%elseif [<variant>match[danger]] %>
+	<$transclude $variable="ss-icon-danger" size="16"/>
+<%else%>
+	<$transclude $variable="ss-icon-info" size="16"/>
+<%endif%>
+\end
+
+\widget $ss.callout(variant:"", type:"", title:"", collapsible:"no", open:"yes", class:"")
+\function .callout-raw-variant() [<variant>!is[blank]lowercase[]] ~[<type>!is[blank]lowercase[]] ~[[note]]
+\function .callout-tone() [.callout-raw-variant[]match[info]then[note]] ~[.callout-raw-variant[]match[success]then[tip]] ~[.callout-raw-variant[]regexp[^(note|tip|warning|danger)$]] ~[[note]]
+\function .callout-title() [<title>!is[blank]] ~[.callout-tone[]sentencecase[]]
+<$let
+	tone=<<.callout-tone>>
+	heading=<<.callout-title>>
+	calloutClass={{{ [[mn-callout]] [[mn-callout--]addsuffix<tone>] [<class>!is[blank]] +[join[ ]] }}}
+>
+	<%if [<collapsible>match[yes]] %>
+		<%if [<open>match[yes]] %>
+			<details class=<<calloutClass>> open>
+				<summary class="mn-callout-header">
+					<span class="mn-callout-icon"><$transclude $variable=".ss-callout-icon" variant=<<tone>>/></span>
+					<span class="mn-callout-title"><$text text=<<heading>>/></span>
+					<span class="mn-callout-chevron"><$transclude $variable="ss-icon-chevron-right" size="14"/></span>
+				</summary>
+				<div class="mn-callout-body"><$slot $name="ts-raw"/></div>
+			</details>
+		<%else%>
+			<details class=<<calloutClass>>>
+				<summary class="mn-callout-header">
+					<span class="mn-callout-icon"><$transclude $variable=".ss-callout-icon" variant=<<tone>>/></span>
+					<span class="mn-callout-title"><$text text=<<heading>>/></span>
+					<span class="mn-callout-chevron"><$transclude $variable="ss-icon-chevron-right" size="14"/></span>
+				</summary>
+				<div class="mn-callout-body"><$slot $name="ts-raw"/></div>
+			</details>
+		<%endif%>
+	<%else%>
+		<aside class=<<calloutClass>> role="note">
+			<div class="mn-callout-header">
+				<span class="mn-callout-icon"><$transclude $variable=".ss-callout-icon" variant=<<tone>>/></span>
+				<span class="mn-callout-title"><$text text=<<heading>>/></span>
+			</div>
+			<div class="mn-callout-body"><$slot $name="ts-raw"/></div>
+		</aside>
+	<%endif%>
+</$let>
+\end $ss.callout
+
+\widget $mn.callout(variant:"", type:"", title:"", collapsible:"no", open:"yes", class:"")
+<$ss.callout variant=<<variant>> type=<<type>> title=<<title>> collapsible=<<collapsible>> open=<<open>> class=<<class>>>
+	<$slot $name="ts-raw"/>
+</$ss.callout>
+\end $mn.callout
+
+<!-- Collapsible Disclosure Widget ($ss.collapse & $mn.collapse) -->
+\widget $ss.collapse(title:"", subtitle:"", badge:"", open:"no", state:"", class:"")
+<%if [<state>!is[blank]] %>
+	<$let
+		isOpen={{{ [<state>get[text]match[open]then[yes]] ~[<state>get[text]match[closed]then[no]] ~[<open>match[yes]then[yes]else[no]] }}}
+	>
+		<div class={{{ [[mn-collapse mn-collapse--stateful]] [<isOpen>match[yes]then[mn-collapse--open]] [<class>!is[blank]] +[join[ ]] }}}>
+			<$button
+				class="tc-btn-invisible mn-collapse-summary"
+				aria-expanded={{{ [<isOpen>match[yes]then[true]else[false]] }}}
+			>
+				<$action-setfield $tiddler=<<state>> text={{{ [<isOpen>match[yes]then[closed]else[open]] }}} $timestamp="no"/>
+				<span class="mn-collapse-chevron"><$transclude $variable="ss-icon-chevron-right" size="14"/></span>
+				<span class="mn-collapse-title-group">
+					<span class="mn-collapse-title"><$text text=<<title>>/></span>
+					<%if [<subtitle>!is[blank]] %>
+						<span class="mn-collapse-subtitle"><$text text=<<subtitle>>/></span>
+					<%endif%>
+				</span>
+				<%if [<badge>!is[blank]] %>
+					<span class="mn-badge"><$text text=<<badge>>/></span>
+				<%endif%>
+			</$button>
+			<%if [<isOpen>match[yes]] %>
+				<div class="mn-collapse-body"><$slot $name="ts-raw"/></div>
+			<%endif%>
+		</div>
+	</$let>
+<%elseif [<open>match[yes]] %>
+	<details class={{{ [[mn-collapse]] [<class>!is[blank]] +[join[ ]] }}} open>
+		<summary class="mn-collapse-summary">
+			<span class="mn-collapse-chevron"><$transclude $variable="ss-icon-chevron-right" size="14"/></span>
+			<span class="mn-collapse-title-group">
+				<span class="mn-collapse-title"><$text text=<<title>>/></span>
+				<%if [<subtitle>!is[blank]] %>
+					<span class="mn-collapse-subtitle"><$text text=<<subtitle>>/></span>
+				<%endif%>
+			</span>
+			<%if [<badge>!is[blank]] %>
+				<span class="mn-badge"><$text text=<<badge>>/></span>
+			<%endif%>
+		</summary>
+		<div class="mn-collapse-body"><$slot $name="ts-raw"/></div>
+	</details>
+<%else%>
+	<details class={{{ [[mn-collapse]] [<class>!is[blank]] +[join[ ]] }}}>
+		<summary class="mn-collapse-summary">
+			<span class="mn-collapse-chevron"><$transclude $variable="ss-icon-chevron-right" size="14"/></span>
+			<span class="mn-collapse-title-group">
+				<span class="mn-collapse-title"><$text text=<<title>>/></span>
+				<%if [<subtitle>!is[blank]] %>
+					<span class="mn-collapse-subtitle"><$text text=<<subtitle>>/></span>
+				<%endif%>
+			</span>
+			<%if [<badge>!is[blank]] %>
+				<span class="mn-badge"><$text text=<<badge>>/></span>
+			<%endif%>
+		</summary>
+		<div class="mn-collapse-body"><$slot $name="ts-raw"/></div>
+	</details>
+<%endif%>
+\end $ss.collapse
+
+\widget $mn.collapse(title:"", subtitle:"", badge:"", open:"no", state:"", class:"")
+<$ss.collapse title=<<title>> subtitle=<<subtitle>> badge=<<badge>> open=<<open>> state=<<state>> class=<<class>>>
+	<$slot $name="ts-raw"/>
+</$ss.collapse>
+\end $mn.collapse
+
+<!-- KPI / Metric Strip ($ss.stat-row & $ss.stat) -->
+\widget $ss.stat-row(min:"150px", gap:"0.75rem", class:"")
+<div class={{{ [[mn-stat-row]] [<class>!is[blank]] +[join[ ]] }}} style=`--mn-stat-min: $(min)$; --mn-stat-gap: $(gap)$;`>
+	<$slot $name="ts-raw"/>
+</div>
+\end $ss.stat-row
+
+\widget $mn.stat-row(min:"150px", gap:"0.75rem", class:"")
+<$ss.stat-row min=<<min>> gap=<<gap>> class=<<class>>>
+	<$slot $name="ts-raw"/>
+</$ss.stat-row>
+\end $mn.stat-row
+
+\procedure .ss-stat-inner(label:"", value:"", delta:"", trend:"")
+<%if [<label>!is[blank]] %>
+	<span class="mn-stat-label"><$text text=<<label>>/></span>
+<%endif%>
+<span class="mn-stat-value"><$text text=<<value>>/></span>
+<%if [<delta>!is[blank]] %>
+	<span class={{{ [[mn-stat-delta]] [<trend>!is[blank]lowercase[]addprefix[mn-stat-delta--]] +[join[ ]] }}}>
+		<%if [<trend>lowercase[]match[up]] %>
+			<$transclude $variable="ss-icon-arrow-up" size="12"/>
+		<%elseif [<trend>lowercase[]match[down]] %>
+			<$transclude $variable="ss-icon-arrow-down" size="12"/>
+		<%endif%>
+		<span><$text text=<<delta>>/></span>
+	</span>
+<%endif%>
+\end
+
+\widget $ss.stat(label:"", value:"", delta:"", trend:"", variant:"", to:"", class:"")
+<$let statClass={{{ [[mn-stat]] [<variant>!is[blank]lowercase[]addprefix[mn-stat--]] [<to>!is[blank]then[mn-stat-link]] [<class>!is[blank]] +[join[ ]] }}}>
+	<%if [<to>!is[blank]] %>
+		<$link to=<<to>> class=<<statClass>>>
+			<$transclude $variable=".ss-stat-inner" label=<<label>> value=<<value>> delta=<<delta>> trend=<<trend>>/>
+		</$link>
+	<%else%>
+		<div class=<<statClass>>>
+			<$transclude $variable=".ss-stat-inner" label=<<label>> value=<<value>> delta=<<delta>> trend=<<trend>>/>
+		</div>
+	<%endif%>
+</$let>
+\end $ss.stat
+
+\widget $mn.stat(label:"", value:"", delta:"", trend:"", variant:"", to:"", class:"")
+<$ss.stat label=<<label>> value=<<value>> delta=<<delta>> trend=<<trend>> variant=<<variant>> to=<<to>> class=<<class>>/>
+\end $mn.stat
+
+<!-- Lightweight Scoped Tab Strip ($ss.tabs & $mn.tabs) -->
+\widget $ss.tabs(tabs:"", default:"", state:"", class:"")
+<$qualify name="defaultStateTid" title="$:/state/slipstream/tabs">
+	<$let
+		stateTid={{{ [<state>!is[blank]else<defaultStateTid>] }}}
+		activeTab={{{ [<stateTid>get[text]!is[blank]] :filter[subfilter<tabs>match<currentTiddler>] ~[<default>!is[blank]] ~[subfilter<tabs>first[]] }}}
+	>
+		<div class={{{ [[mn-tabs]] [<class>!is[blank]] +[join[ ]] }}}>
+			<div class="mn-segmented-tabs mn-tabs-list" role="tablist">
+				<$list filter="[subfilter<tabs>]" variable="tabTid">
+					<$let isSelected={{{ [<tabTid>match<activeTab>then[true]else[false]] }}}>
+						<$button
+							class={{{ [[mn-pill-btn]] [<isSelected>match[true]then[mn-pill-active]] +[join[ ]] }}}
+							role="tab"
+							aria-selected=<<isSelected>>
+						>
+							<$action-setfield $tiddler=<<stateTid>> text=<<tabTid>> $timestamp="no"/>
+							<$view tiddler=<<tabTid>> field="caption"><$text text=<<tabTid>>/></$view>
+						</$button>
+					</$let>
+				</$list>
+			</div>
+			<div class="mn-tab-panel" role="tabpanel">
+				<%if [<activeTab>!is[blank]] %>
+					<$transclude $tiddler=<<activeTab>> mode="block"/>
+				<%endif%>
+			</div>
+		</div>
+	</$let>
+</$qualify>
+\end $ss.tabs
+
+\widget $mn.tabs(tabs:"", default:"", state:"", class:"")
+<$ss.tabs tabs=<<tabs>> default=<<default>> state=<<state>> class=<<class>>/>
+\end $mn.tabs

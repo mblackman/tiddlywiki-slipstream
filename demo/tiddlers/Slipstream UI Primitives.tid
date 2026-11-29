@@ -11,13 +11,13 @@ created: 20261016120000000
 
 <$ss.hero title="Slipstream UI Primitives" subtitle="Reusable wikitext widgets for building responsive dashboards, hubs, and interactive layouts."/>
 
-Slipstream ships with a suite of lightweight, responsive UI primitives implemented in `$:/plugins/mblackman/slipstream/widgets/ui-primitives`. These widgets follow modern TiddlyWiki v5.4.0+ custom widget standards and render cleanly across desktop, tablet, and mobile screens.
+Slipstream ships with a suite of lightweight, responsive UI primitives implemented in `$:/plugins/mblackman/slipstream/widgets/ui-primitives`. These widgets follow modern TiddlyWiki v5.4.1+ custom widget standards (`\widget`, `$slot`/`$fill`, `<%if%>`) and render cleanly across desktop, tablet, and mobile screens.
 
 ---
 
 ! 1. Hero Banner (`<$ss.hero>`)
 
-The hero widget renders a visually prominent header block with an optional title, subtitle, and action buttons.
+The hero widget renders a visually prominent header block with an optional title, subtitle, and `info`/`actions` slots.
 
 !! Live Example
 
@@ -36,24 +36,22 @@ The hero widget renders a visually prominent header block with an optional title
 
 ! 2. Responsive Card Grid (`<$ss.grid>`)
 
-The grid widget arranges cards or content blocks into a CSS Grid with automatic wrapping (`repeat(auto-fit, minmax(min, 1fr))`).
+The grid widget arranges cards or content blocks into a CSS Grid with narrow-viewport overflow protection (`repeat(auto-fill, minmax(min(var(--mn-grid-min, 280px), 100%), 1fr))`).
 
-* ''`min`'' (default `240px`): The minimum width of each column before wrapping.
-* ''`gap`'' (default `16px`): The gap spacing between grid items.
+* ''`min`'' (default `280px`): The minimum width of each column before wrapping.
+* ''`gap`'' (default `1.1rem`): The gap spacing between grid items.
+* ''`wide`'' (default `"yes"`): Enables wide-mode breakout when `"yes"`.
 
 !! Live Example
 
 <$ss.grid min="220px">
-  <$ss.card badge="Alpha" accent="#3b82f6">
-    <h4>Component 1</h4>
+  <$ss.card title="Component 1" badge="Alpha" accent="#3b82f6">
     <p>Adaptive layout sizing.</p>
   </$ss.card>
-  <$ss.card badge="Beta" accent="#10b981">
-    <h4>Component 2</h4>
+  <$ss.card title="Component 2" badge="Beta" accent="#10b981">
     <p>Flexible column flow.</p>
   </$ss.card>
-  <$ss.card badge="Gamma" accent="#f59e0b">
-    <h4>Component 3</h4>
+  <$ss.card title="Component 3" badge="Gamma" accent="#f59e0b">
     <p>Mobile-ready auto-wrap.</p>
   </$ss.card>
 </$ss.grid>
@@ -62,8 +60,7 @@ The grid widget arranges cards or content blocks into a CSS Grid with automatic 
 
 ```wikitext
 <$ss.grid min="220px">
-  <$ss.card badge="Alpha" accent="#3b82f6">
-    <h4>Component 1</h4>
+  <$ss.card title="Component 1" badge="Alpha" accent="#3b82f6">
     <p>Adaptive layout sizing.</p>
   </$ss.card>
   ...
@@ -76,66 +73,137 @@ The grid widget arranges cards or content blocks into a CSS Grid with automatic 
 
 Cards provide a container with subtle border, background tint, rounded corners, and hover elevation.
 
+* ''`title`'' (optional): Header title text (linked when `to` or `tiddler` is also given).
+* ''`subtitle`'' (optional): Secondary descriptive line beneath the title.
+* ''`to`'' / ''`tiddler`'' (optional): Target tiddler for the card header link.
 * ''`badge`'' (optional): Text displayed in an upper-right badge pill.
 * ''`accent`'' (optional): CSS color applied to the card's accent border.
+* ''`header`'' (default `"auto"`): Header resolution mode (`"auto"`, `"none"`, or `"current"`).
 
 !! Live Example
 
-<$ss.card badge="Interactive" accent="var(--tpc-primary)">
-<h3>Custom Information Card</h3>
+<$ss.card title="Custom Information Card" subtitle="Supports explicit headers, badges, and nested primitives" badge="Interactive" accent="var(--tpc-primary)">
 <p>Cards accept any valid wikitext inside, including links, lists, or transcluded content.</p>
-<$ss.progress value="80" total="100" label="Resource Utilization"/>
+<$ss.progress value="80" total="100" label="Resource Utilization" variant="accent"/>
 </$ss.card>
 
 ---
 
-! 4. Property Pill (`<$ss.prop-pill>`)
+! 4. Typed Property Pill (`<$ss.prop-pill>`)
 
-Renders a two-part key/value badge. Used automatically by the `ObjectPropertyHeader` beneath tiddler titles, but can also be used anywhere in your notes.
+Renders a two-part key/value badge with typed renderers (`status`, `select`, `date`, `checkbox`, `links`, `tags`, `text`). Used automatically by `ObjectPropertyHeader` beneath tiddler titles, or inline anywhere in your notes.
 
 !! Live Example
 
-<$ss.prop-pill name="Status" value="In Progress"/>
-<$ss.prop-pill name="Priority" value="High"/>
-<$ss.prop-pill name="Version" value="v1.2.0"/>
+<div class="mn-object-prop-bar">
+  <$ss.prop-pill name="Status" value="In Progress" type="status"/>
+  <$ss.prop-pill name="Priority" value="High" type="status"/>
+  <$ss.prop-pill name="Release" value="Done" type="status"/>
+  <$ss.prop-pill name="Due" value="2026-12-01" type="date"/>
+  <$ss.prop-pill name="Tags" value="design primitives tw5" type="tags"/>
+  <$ss.prop-pill name="Links" value="[[Knowledge Base]] [[Writing & Typography]]" type="links"/>
+</div>
 
 !! Wikitext Syntax
 
 ```wikitext
-<$ss.prop-pill name="Status" value="In Progress"/>
-<$ss.prop-pill name="Priority" value="High"/>
-<$ss.prop-pill name="Version" value="v1.2.0"/>
+<$ss.prop-pill name="Status" value="In Progress" type="status"/>
+<$ss.prop-pill name="Priority" value="High" type="status"/>
+<$ss.prop-pill name="Due" value="2026-12-01" type="date"/>
+<$ss.prop-pill name="Tags" value="design primitives tw5" type="tags"/>
+<$ss.prop-pill name="Links" value="[[Knowledge Base]] [[Writing & Typography]]" type="links"/>
 ```
 
 ---
 
 ! 5. Progress Bar (`<$ss.progress>`)
 
-Renders a smooth progress bar with percentage computation and optional label.
+Renders an accessible progress bar (`role="progressbar"`) with clamped `0..100` percentage computation, `tabular-nums`, and semantic color variants (`accent`, `success`, `warning`, `danger`, `info`).
 
-* ''`value`'': Current numeric value (e.g. `12`).
-* ''`total`'' (default `100`): Maximum numeric value (e.g. `15`).
+* ''`value`'': Current numeric value (e.g. `6`).
+* ''`total`'' (default `100`): Maximum numeric value (e.g. `10`).
 * ''`label`'' (optional): Descriptive label displayed above the bar.
+* ''`variant`'' (default `"accent"`): Semantic status tone.
 
 !! Live Example
 
-<$ss.progress value="6" total="10" label="Milestone Completion (6 / 10)"/>
+<$ss.progress value="6" total="10" label="Milestone Completion" variant="accent"/>
 
 <div style="height: 12px;"></div>
 
-<$ss.progress value="95" total="100" label="Code Coverage"/>
+<$ss.progress value="95" total="100" label="Code Coverage" variant="success"/>
+
+<div style="height: 12px;"></div>
+
+<$ss.progress value="40" total="100" label="Pending Reviews" variant="warning"/>
 
 !! Wikitext Syntax
 
 ```wikitext
-<$ss.progress value="6" total="10" label="Milestone Completion (6 / 10)"/>
-<$ss.progress value="95" total="100" label="Code Coverage"/>
+<$ss.progress value="6" total="10" label="Milestone Completion" variant="accent"/>
+<$ss.progress value="95" total="100" label="Code Coverage" variant="success"/>
 ```
+
+---
+
+<h3>6. Callouts (<code>&lt;$ss.callout&gt;</code>)</h3>
+
+Semantic admonition boxes (`note`, `tip`, `warning`, `danger`) with inline SVG icons and optional collapsibility.
+
+<$ss.callout variant="note" title="OKLab Semantic Tokens">
+Callouts automatically adapt across `SlipstreamLight`, `SlipstreamDark`, and community palettes.
+</$ss.callout>
+
+<$ss.callout variant="tip" title="Collapsible Tip" collapsible="yes" open="yes">
+Pass `collapsible="yes"` to render a native `<details>` admonition block.
+</$ss.callout>
+
+<$ss.callout variant="warning" title="Layout Guardrail">
+All Slipstream primitives stay scoped under `.mn-app-shell` for zero CSS bleed.
+</$ss.callout>
+
+<$ss.callout variant="danger" title="Critical Alert">
+Reserve the `danger` variant for irreversible or high-impact warnings.
+</$ss.callout>
+
+---
+
+<h3>7. Collapsible Disclosure (<code>&lt;$ss.collapse&gt;</code>)</h3>
+
+Foldable sections powered by native `<details>`/`<summary>` or a persisted `state` tiddler.
+
+<$ss.collapse title="Architecture Notes" subtitle="Native HTML disclosure" badge="Zero JS">
+Collapsible sections keep long dashboards scannable on both desktop and mobile viewports.
+</$ss.collapse>
+
+<$ss.collapse title="Persisted Section" subtitle="Remembers open/closed state" badge="Stateful" state="$:/state/slipstream/demo/collapse-example">
+This disclosure stores its `open`/`closed` value in `$:/state/slipstream/demo/collapse-example`.
+</$ss.collapse>
+
+---
+
+<h3>8. Metric Strip (<code>&lt;$ss.stat-row&gt;</code> &amp; <code>&lt;$ss.stat&gt;</code>)</h3>
+
+Compact KPI tiles with `tabular-nums`, trend deltas (`up`, `down`, `flat`), and optional `to` navigation links.
+
+<$ss.stat-row>
+  <$ss.stat label="UI Primitives" value="9" delta="+4 new" trend="up" variant="accent"/>
+  <$ss.stat label="Typed Properties" value="6" delta="Auto-inferred" trend="flat" variant="success"/>
+  <$ss.stat label="Knowledge Base" value="Open" delta="Explore index" to="Knowledge Base"/>
+</$ss.stat-row>
+
+---
+
+<h3>9. Scoped Tabs (<code>&lt;$ss.tabs&gt;</code>)</h3>
+
+Accessible segmented tabs (`role="tablist"`, `role="tab"`, `role="tabpanel"`) with isolated `<<qualify>>` state.
+
+<$ss.tabs tabs="[[Connecting Ideas & Backlinks]] [[Writing & Typography]]"/>
 
 ---
 
 !! Explore More
 
-* [[Knowledge Base]] — See these primitives combined in a real-world index
-* [[Writing & Typography]] — Compare wide dashboards with standard prose
-* [[Customizing Slipstream]] — Learn how to customize theme tokens and layout behavior
+* [[Knowledge Base]] - See these primitives combined in a real-world index
+* [[Writing & Typography]] - Compare wide dashboards with standard prose
+* [[Customizing Slipstream]] - Learn how to customize theme tokens and layout behavior

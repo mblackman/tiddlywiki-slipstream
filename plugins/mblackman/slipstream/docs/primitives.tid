@@ -5,17 +5,18 @@ order: 1
 type: text/vnd.tiddlywiki
 
 \import [[$:/plugins/mblackman/slipstream/widgets/ui-primitives]]
-Slipstream includes a toolkit of lightweight, responsive UI primitives built with modern TiddlyWiki v5.4.0+ custom widgets (`\widget`). They adapt automatically to mobile, tablet, and desktop screens without requiring custom CSS.
+Slipstream includes a toolkit of lightweight, responsive UI primitives built with modern TiddlyWiki v5.4.1+ custom widgets (`\widget`). They adapt automatically to mobile, tablet, and desktop screens using `--suite-*` OKLab design tokens without requiring custom CSS.
 
 ---
 
 ! 1. Hero Banner (`<$ss.hero>`)
 
-Renders a prominent header banner for dashboards, hubs, or project spaces.
+Renders a prominent header banner for dashboards, hubs, or project spaces with optional `info` and `actions` slots.
 
 | !Attribute | !Type | !Default | !Description |
 | `title` | string | `""` | Primary heading text |
 | `subtitle` | string | `""` | Secondary descriptive text |
+| `class` | string | `""` | Optional extra CSS classes |
 
 !! Live Example
 
@@ -27,32 +28,35 @@ Renders a prominent header banner for dashboards, hubs, or project spaces.
 <$ss.hero
   title="Knowledge Base"
   subtitle="A structured index demonstrating wide-mode breakout and responsive cards."
-/>
+>
+  <$fill $name="actions">
+    <$button class="mn-pill-btn mn-btn-primary">New Note</$button>
+  </$fill>
+</$ss.hero>
 ```
 
 ---
 
 ! 2. Responsive Grid (`<$ss.grid>`)
 
-Creates a CSS Grid container that automatically wraps child elements based on available container width (`repeat(auto-fit, minmax(min, 1fr))`).
+Creates a CSS Grid container that automatically wraps child elements based on available container width (`repeat(auto-fill, minmax(min(var(--mn-grid-min, 280px), 100%), 1fr))`), preventing horizontal overflow on narrow mobile viewports.
 
 | !Attribute | !Type | !Default | !Description |
-| `min` | string | `240px` | Minimum width per column before wrapping |
-| `gap` | string | `16px` | Gap spacing between grid cells |
+| `min` | string | `"280px"` | Minimum width per column before wrapping |
+| `gap` | string | `"1.1rem"` | Gap spacing between grid cells |
+| `wide` | string | `"yes"` | Applies wide-mode breakout class when `"yes"` |
+| `class` | string | `""` | Optional extra CSS classes |
 
 !! Live Example
 
 <$ss.grid min="200px">
-  <$ss.card badge="Alpha" accent="#3b82f6">
-    <h4>Column 1</h4>
+  <$ss.card title="Column 1" badge="Alpha" accent="#3b82f6">
     <p>Auto-fits to container width.</p>
   </$ss.card>
-  <$ss.card badge="Beta" accent="#10b981">
-    <h4>Column 2</h4>
+  <$ss.card title="Column 2" badge="Beta" accent="#10b981">
     <p>Maintains consistent gap spacing.</p>
   </$ss.card>
-  <$ss.card badge="Gamma" accent="#f59e0b">
-    <h4>Column 3</h4>
+  <$ss.card title="Column 3" badge="Gamma" accent="#f59e0b">
     <p>Wraps cleanly on mobile.</p>
   </$ss.card>
 </$ss.grid>
@@ -61,8 +65,7 @@ Creates a CSS Grid container that automatically wraps child elements based on av
 
 ```wikitext
 <$ss.grid min="200px">
-  <$ss.card badge="Alpha" accent="#3b82f6">
-    <h4>Column 1</h4>
+  <$ss.card title="Column 1" badge="Alpha" accent="#3b82f6">
     <p>Auto-fits to container width.</p>
   </$ss.card>
   ...
@@ -73,71 +76,245 @@ Creates a CSS Grid container that automatically wraps child elements based on av
 
 ! 3. Content Card (`<$ss.card>`)
 
-An elevated container card with rounded corners, subtle border, optional accent edge, and hover states.
+An elevated container card with rounded corners, subtle border, optional accent edge, and hover states. In `header="auto"` mode (default), cards inside `<$list>` loops automatically link the iterated tiddler, while standalone cards on a host tiddler avoid spurious self-links unless `title`, `to`, `tiddler`, or `header="current"` is specified.
 
 | !Attribute | !Type | !Default | !Description |
+| `title` | string | `""` | Card header title text (linked when `to` or `tiddler` is also provided) |
+| `subtitle` | string | `""` | Optional secondary subtitle shown below the title |
+| `to` | string | `""` | Target tiddler title for the header link |
+| `tiddler` | string | `""` | Explicit tiddler whose caption/title is rendered as the header link |
 | `badge` | string | `""` | Text shown in upper-right pill badge |
+| `variant` | string | `""` | Optional visual variant class suffix (`mn-card--<variant>`) |
 | `accent` | string | `""` | CSS color for accent border (e.g. `var(--tpc-primary)`) |
+| `header` | string | `"auto"` | Header resolution mode: `"auto"`, `"none"`, or `"current"` |
 
 !! Live Example
 
-<$ss.card badge="Featured" accent="var(--tpc-primary)">
-  <h3>Interactive Content Card</h3>
+<$ss.card title="Interactive Content Card" subtitle="Supports explicit headers, badges, and nested widgets" badge="Featured" accent="var(--tpc-primary)">
   <p>Cards accept any valid wikitext, including links, lists, or custom widgets.</p>
   <$ss.progress value="85" total="100" label="Resource Health"/>
 </$ss.card>
 
+!! Wikitext Syntax
+
+```wikitext
+<$ss.card
+  title="Interactive Content Card"
+  subtitle="Supports explicit headers, badges, and nested widgets"
+  badge="Featured"
+  accent="var(--tpc-primary)"
+>
+  <p>Cards accept any valid wikitext, including links, lists, or custom widgets.</p>
+  <$ss.progress value="85" total="100" label="Resource Health"/>
+</$ss.card>
+```
+
 ---
 
-! 4. Property Pill (`<$ss.prop-pill>`)
+! 4. Typed Property Pill (`<$ss.prop-pill>`)
 
-A two-segment key/value chip. Used automatically by Slipstream beneath tiddler titles (`field` mode), or inline anywhere in your notes (`name`/`value` mode).
+A two-segment key/value chip supporting typed renderers (`status`, `select`, `date`, `checkbox`, `links`, `tags`, `text`). Used automatically by `ObjectPropertyHeader` beneath tiddler titles (configurable via `$:/config/slipstream/field-types/<field>` and `$:/config/slipstream/field-options/<field>`), or inline anywhere in your notes.
 
 | !Attribute | !Type | !Default | !Description |
 | `name` / `label` | string | `field` | Display label for the property key |
-| `value` | string | `""` | Static property value text (when omitted, reads `field` from current tiddler) |
+| `value` | string | `""` | Static property value text (when omitted, reads `field` from `tiddler`) |
+| `tiddler` | string | `<<currentTiddler>>` | Target tiddler to read or update |
 | `field` | string | `"status"` | Tiddler field name to display or edit |
+| `type` | string | `"auto"` | Renderer type: `"auto"`, `"status"`, `"select"`, `"date"`, `"checkbox"`, `"links"`, `"tags"`, or `"text"` |
 | `values` | string | `""` | Space-separated options to render an interactive `<select>` dropdown |
+
+In `"auto"` mode, `$ss.prop-pill` checks `$:/config/slipstream/field-types/<field>` first, then infers `date` (for `due` or `*-date` fields), `status` (for `status` or `priority`), `select` (when `values` is set), `checkbox` (for `yes`/`no`/`true`/`false` values), and `links` (when the value contains `[[...]]`).
 
 !! Live Example
 
-<$ss.prop-pill name="Status" value="Active"/>
-<$ss.prop-pill name="Priority" value="High"/>
-<$ss.prop-pill name="Version" value="0.1.0"/>
+<div class="mn-object-prop-bar">
+  <$ss.prop-pill name="Status" value="Active" type="status"/>
+  <$ss.prop-pill name="Priority" value="High" type="status"/>
+  <$ss.prop-pill name="Version" value="1.0.0"/>
+  <$ss.prop-pill name="Due" value="2026-12-01" type="date"/>
+  <$ss.prop-pill name="Topics" value="layout widgets a11y" type="tags"/>
+  <$ss.prop-pill name="Related" value="[[$:/plugins/mblackman/slipstream/docs/index]]" type="links"/>
+</div>
 
 !! Wikitext Syntax
 
 ```wikitext
-<!-- Static key/value pills -->
-<$ss.prop-pill name="Status" value="Active"/>
-<$ss.prop-pill name="Priority" value="High"/>
+<!-- Static key/value pills with semantic status tones -->
+<$ss.prop-pill name="Status" value="Active" type="status"/>
+<$ss.prop-pill name="Priority" value="High" type="status"/>
 
-<!-- Dynamic tiddler field pill with interactive select options -->
-<$ss.prop-pill field="status" label="Status" values="Draft Active Archived"/>
+<!-- Dynamic tiddler field pills with interactive typed controls -->
+<$ss.prop-pill field="status" label="Status" values="Draft Active Done"/>
+<$ss.prop-pill field="due-date" label="Due" type="date"/>
+<$ss.prop-pill field="archived" label="Archived" type="checkbox"/>
+<$ss.prop-pill tiddler="MyProject" field="related" label="Related" type="links"/>
 ```
 
 ---
 
 ! 5. Progress Bar (`<$ss.progress>`)
 
-A smooth progress bar with automatic percentage calculation and optional label.
+An accessible progress bar (`role="progressbar"`) with automatic percentage calculation, `0..100` clamping, `tabular-nums`, and semantic color variants.
 
 | !Attribute | !Type | !Default | !Description |
 | `value` / `done` | number | `"0"` | Current numeric progress |
 | `total` | number | `"100"` | Maximum numeric progress |
-| `label` | string | `"Progress"` | Label displayed above progress bar |
+| `label` | string | `"Progress"` | Label displayed above progress bar and used as `aria-label` |
+| `variant` | string | `"accent"` | Semantic color variant: `"accent"`, `"success"`, `"warning"`, `"danger"`, or `"info"` |
 
 !! Live Example
 
-<$ss.progress value="7" total="10" label="Project Milestones"/>
+<$ss.progress value="7" total="10" label="Project Milestones" variant="accent"/>
 
 <div style="height: 10px;"></div>
 
-<$ss.progress value="92" total="100" label="Overall Completion"/>
+<$ss.progress value="92" total="100" label="Overall Completion" variant="success"/>
+
+<div style="height: 10px;"></div>
+
+<$ss.progress value="3" total="10" label="Open Issues" variant="warning"/>
 
 !! Wikitext Syntax
 
 ```wikitext
 <$ss.progress value="7" total="10" label="Project Milestones"/>
-<$ss.progress value="92" total="100" label="Overall Completion"/>
+<$ss.progress value="92" total="100" label="Overall Completion" variant="success"/>
+<$ss.progress value="3" total="10" label="Open Issues" variant="warning"/>
+```
+
+---
+
+! 6. Callout (`<$ss.callout>`)
+
+Admonition blocks for notes, tips, warnings, and danger alerts with inline SVG icons and optional native `<details>` collapsibility.
+
+| !Attribute | !Type | !Default | !Description |
+| `variant` | string | `"note"` | Semantic tone: `"note"`, `"tip"`, `"warning"`, or `"danger"` (`"info"` and `"success"` accepted as aliases) |
+| `title` | string | capitalized variant | Optional heading text |
+| `collapsible` | string | `"no"` | Renders a collapsible `<details>` block when `"yes"` |
+| `open` | string | `"yes"` | Initial open state when `collapsible="yes"` |
+
+!! Live Example
+
+<$ss.callout variant="note" title="Design Token Integration">
+Callouts automatically derive their foreground, background, and border colors from `--suite-status-*` OKLab tokens.
+</$ss.callout>
+
+<$ss.callout variant="tip" title="Collapsible Tip" collapsible="yes" open="yes">
+Set `collapsible="yes"` to let readers fold away optional details without any JavaScript.
+</$ss.callout>
+
+<$ss.callout variant="warning" title="Narrow Viewports">
+Avoid hardcoding pixel widths inside callout bodies so mobile layouts stay free of horizontal overflow.
+</$ss.callout>
+
+<$ss.callout variant="danger" title="Destructive Action">
+Use the `danger` variant sparingly for irreversible operations or critical regressions.
+</$ss.callout>
+
+!! Wikitext Syntax
+
+```wikitext
+<$ss.callout variant="note" title="Design Token Integration">
+  Callouts derive colors from `--suite-status-*` OKLab tokens.
+</$ss.callout>
+
+<$ss.callout variant="tip" title="Collapsible Tip" collapsible="yes" open="yes">
+  Optional details inside a native disclosure block.
+</$ss.callout>
+```
+
+---
+
+! 7. Collapsible Disclosure (`<$ss.collapse>`)
+
+A lightweight disclosure container that renders a native `<details>`/`<summary>` element by default, or binds to a persisted `state` tiddler with `aria-expanded` when `state` is provided.
+
+| !Attribute | !Type | !Default | !Description |
+| `title` | string | `""` | Summary heading text |
+| `subtitle` | string | `""` | Optional secondary description |
+| `badge` | string | `""` | Optional trailing pill badge |
+| `open` | string | `"no"` | Initial expanded state (`"yes"` or `"no"`) |
+| `state` | string | `""` | Optional state tiddler title to persist `"open"` / `"closed"` across refreshes |
+
+!! Live Example
+
+<$ss.collapse title="Native Disclosure Section" subtitle="Zero-JS details/summary" badge="Native">
+This section uses the browser's native `<details>` element with full keyboard support.
+</$ss.collapse>
+
+<$ss.collapse title="Persisted Disclosure Section" subtitle="Stores state in a tiddler" badge="Stateful" state="$:/state/slipstream/docs/collapse-demo" open="no">
+Expand or collapse this section and its state persists in `$:/state/slipstream/docs/collapse-demo`.
+</$ss.collapse>
+
+!! Wikitext Syntax
+
+```wikitext
+<$ss.collapse title="Native Disclosure Section" subtitle="Zero-JS details/summary" badge="Native">
+  Hidden details go here.
+</$ss.collapse>
+
+<$ss.collapse title="Persisted Section" state="$:/state/my-section" open="yes">
+  Persisted across wiki refreshes.
+</$ss.collapse>
+```
+
+---
+
+! 8. Metric Strip (`<$ss.stat-row>` & `<$ss.stat>`)
+
+Responsive KPI cards with `tabular-nums`, optional trend indicators (`up`, `down`, `flat`), and optional `to` navigation links for dashboard drill-downs.
+
+| !Attribute (`$ss.stat-row`) | !Type | !Default | !Description |
+| `min` | string | `"150px"` | Minimum tile width before wrapping |
+| `gap` | string | `"0.75rem"` | Gap spacing between metric tiles |
+
+| !Attribute (`$ss.stat`) | !Type | !Default | !Description |
+| `label` | string | `""` | Metric caption |
+| `value` | string | `""` | Primary formatted numeric value (`tabular-nums`) |
+| `delta` | string | `""` | Optional change string (e.g. `"+12%"`) |
+| `trend` | string | `""` | Trend tint and arrow icon: `"up"`, `"down"`, or `"flat"` |
+| `variant` | string | `""` | Optional semantic accent (`"accent"`, `"success"`, `"warning"`, `"danger"`, `"info"`) |
+| `to` | string | `""` | Optional target tiddler title to make the metric tile clickable |
+
+!! Live Example
+
+<$ss.stat-row>
+  <$ss.stat label="Active Primitives" value="9" delta="+4 in v2" trend="up" variant="accent"/>
+  <$ss.stat label="Zero-Bleed Rules" value="100%" delta="OKLab" trend="flat" variant="success"/>
+  <$ss.stat label="Inline JS Required" value="0 KB" delta="Pure TW 5.4" trend="down"/>
+  <$ss.stat label="Documentation" value="Guide" delta="Open Index" to="$:/plugins/mblackman/slipstream/docs/index"/>
+</$ss.stat-row>
+
+!! Wikitext Syntax
+
+```wikitext
+<$ss.stat-row min="150px">
+  <$ss.stat label="Active Primitives" value="9" delta="+4 in v2" trend="up"/>
+  <$ss.stat label="Documentation" value="Guide" to="$:/plugins/mblackman/slipstream/docs/index"/>
+</$ss.stat-row>
+```
+
+---
+
+! 9. Scoped Tabs (`<$ss.tabs>`)
+
+A clean, accessible segmented tab strip (`role="tablist"`, `role="tab"`, `role="tabpanel"`) using `<<qualify>>` for isolated per-instance state.
+
+| !Attribute | !Type | !Default | !Description |
+| `tabs` | string | `""` | Space-separated list of tiddler titles or a TiddlyWiki filter expression |
+| `default` | string | first tab | Initial active tab tiddler title |
+| `state` | string | `<<qualify>>` | Optional explicit state tiddler title |
+
+!! Live Example
+
+<$ss.tabs tabs="$:/plugins/mblackman/slipstream/docs/connections $:/plugins/mblackman/slipstream/docs/writing"/>
+
+!! Wikitext Syntax
+
+```wikitext
+<$ss.tabs tabs="Overview Notes Metrics" default="Overview"/>
+
+<!-- Or driven by a TiddlyWiki filter -->
+<$ss.tabs tabs="[tag[DashboardTab]sort[order]]"/>
 ```
