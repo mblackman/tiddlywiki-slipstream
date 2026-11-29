@@ -21,7 +21,11 @@ type: text/vnd.tiddlywiki
 \function .normalize-width(val) [<val>trim[]search-replace:gi:regexp[p?x?$],[]regexp[^\d+(\.\d+)?$]compare:number:gteq[180]compare:number:lteq[650]addsuffix[px]]
 \function .left-width() [.normalize-width{$:/state/slipstream/left-width}] ~[.normalize-width{$:/config/slipstream/left-width}] ~[[272px]]
 \function .right-width() [.normalize-width{$:/state/slipstream/right-width}] ~[.normalize-width{$:/config/slipstream/right-width}] ~[[272px]]
-\function .is-split-active() [.is-mobile[]match[no]then{$:/info/browser/window/system/main/client/width}!is[blank]else[1440]compare:number:gteq[1200]then{$:/state/slipstream/split-tiddler}!is[blank]then[yes]else[no]]
+\function .is-split-viewport() [.is-mobile[]match[no]then{$:/info/browser/window/system/main/client/width}!is[blank]else[1440]compare:number:gteq[1200]then[yes]else[no]]
+\function .is-split-open() [{$:/state/slipstream/split-open}match[yes]then[yes]] ~[{$:/state/slipstream/split-tiddler}trim[]!is[blank]then[yes]] ~[[no]]
+\function .is-split-active() [.is-split-viewport[]match[yes]then<.is-split-open>match[yes]then[yes]else[no]]
+\function .is-secondary-focused() [.is-split-active[]match[yes]then{$:/state/slipstream/active-pane}match[secondary]then[yes]else[no]]
+\function .is-nav-alt() [<event-altKey>match[true]then[yes]] ~[<modifier>match[alt]then[yes]] ~[[no]]
 \function .split-ratio() [{$:/state/slipstream/split-ratio}trim[]search-replace[%],[]regexp[^\d+(\.\d+)?$]compare:number:gteq[30]compare:number:lteq[70]addsuffix[%]] ~[{$:/config/slipstream/split-ratio}trim[]search-replace[%],[]regexp[^\d+(\.\d+)?$]compare:number:gteq[30]compare:number:lteq[70]addsuffix[%]] ~[[50%]]
 \function .pull-cond-pass(item, tid) [<item>has[condition]then<item>] :map[<tid>subfilter{!!condition}limit[1]] +[!is[blank]]
 \function .pull-visible(item, tid) [<item>!has[condition]then[yes]] ~[.pull-cond-pass<item>,<tid>]
@@ -46,7 +50,6 @@ type: text/vnd.tiddlywiki
 \end
 
 \procedure redirected-navigate-actions()
-<$action-setfield $tiddler="$:/HistoryList" current-tiddler=<<event-navigateTo>> $timestamp="no"/>
 <$action-setfield $tiddler="$:/temp/volatile/slipstream/global-search" text="" $timestamp="no"/>
 <$action-setfield $tiddler="$:/state/slipstream/search-open" text="no" $timestamp="no"/>
 <$action-setfield $tiddler="$:/state/slipstream/search-selected" text="" $timestamp="no"/>
@@ -57,7 +60,19 @@ type: text/vnd.tiddlywiki
 <%if [.is-mobile[]match[yes]] %>
 	<$action-setfield $tiddler="$:/state/slipstream/left-panel" text="no" $timestamp="no"/>
 <%endif%>
-<$action-navigate $to=<<event-navigateTo>> $scroll="yes"/>
+<%if [.is-split-viewport[]match[yes]then<.is-nav-alt>match[yes]] %>
+	<$action-setfield $tiddler="$:/state/slipstream/split-open" text="yes" $timestamp="no"/>
+	<$action-setfield $tiddler="$:/state/slipstream/split-tiddler" text=<<event-navigateTo>> $timestamp="no"/>
+	<$action-setfield $tiddler="$:/state/slipstream/split-picker" text="no" $timestamp="no"/>
+	<$action-setfield $tiddler="$:/state/slipstream/active-pane" text="secondary" $timestamp="no"/>
+<%elseif [.is-secondary-focused[]match[yes]] %>
+	<$action-setfield $tiddler="$:/state/slipstream/split-open" text="yes" $timestamp="no"/>
+	<$action-setfield $tiddler="$:/state/slipstream/split-tiddler" text=<<event-navigateTo>> $timestamp="no"/>
+	<$action-setfield $tiddler="$:/state/slipstream/split-picker" text="no" $timestamp="no"/>
+<%else%>
+	<$action-setfield $tiddler="$:/HistoryList" current-tiddler=<<event-navigateTo>> $timestamp="no"/>
+	<$action-navigate $to=<<event-navigateTo>> $scroll="yes"/>
+<%endif%>
 \end
 
 <$let
@@ -132,7 +147,7 @@ type: text/vnd.tiddlywiki
 								{{$:/plugins/mblackman/slipstream/ui/DesktopTabBar}}
 							<%endif%>
 							<div class={{{ [[mn-split-grid]] [.is-split-active[]match[yes]then[mn-split-grid-active]] +[join[ ]] }}}>
-								<div class="mn-split-primary">
+								<div class={{{ [[mn-split-primary]] [.is-split-active[]match[yes]then<.is-secondary-focused>!match[yes]then[mn-pane-focused]] +[join[ ]] }}}>
 									<%if [.is-mobile[]match[no]] :and[.desktop-mode[]match[document]] %>
 										<$transclude $variable="slipstream-pinned-tiddler-bar"/>
 									<%endif%>

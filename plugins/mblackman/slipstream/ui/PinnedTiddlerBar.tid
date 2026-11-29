@@ -8,7 +8,7 @@ type: text/vnd.tiddlywiki
 \function .is-draft() [.active-tiddler[]has[draft.of]then[yes]else[no]]
 \function .target-tiddler() [.active-tiddler[]get[draft.of]] ~[.active-tiddler[]]
 \function .is-wide() [.target-tiddler[]tag[Wide]then[yes]] ~[.target-tiddler[]field:page-width[wide]then[yes]] ~[.target-tiddler[]subfilter<.wide-filter>then[yes]else[no]]
-\function .is-split-open() [{$:/state/slipstream/split-tiddler}!is[blank]then[yes]else[no]]
+\function .is-split-open() [{$:/state/slipstream/split-open}match[yes]then[yes]] ~[{$:/state/slipstream/split-tiddler}trim[]!is[blank]then[yes]] ~[[no]]
 \function .is-zen() [{$:/state/slipstream/zen-mode}match[yes]then[yes]else[no]]
 \function folded-state() [[$:/state/folded/]addsuffix<currentTiddler>]
 \procedure save-tiddler-actions()
@@ -95,14 +95,20 @@ type: text/vnd.tiddlywiki
 				</$button>
 				<$button
 					class={{{ [[mn-pill-btn mn-split-toggle-btn]] [.is-split-open[]match[yes]then[mn-pill-btn-subtle-active]] +[join[ ]] }}}
-					tooltip={{{ [.is-split-open[]match[yes]then[Close Split View]else[Open in Split View]] }}}
+					tooltip={{{ [.is-split-open[]match[yes]then[Close Split View (Alt+\)]else[Open Split View (Alt+\)]] }}}
 					aria-label={{{ [.is-split-open[]match[yes]then[Close Split]else[Open in Split]] }}}
 					aria-pressed={{{ [.is-split-open[]match[yes]then[true]else[false]] }}}
 				>
 					<%if [.is-split-open[]match[yes]] %>
+						<$action-setfield $tiddler="$:/state/slipstream/split-open" text="" $timestamp="no"/>
 						<$action-setfield $tiddler="$:/state/slipstream/split-tiddler" text="" $timestamp="no"/>
+						<$action-setfield $tiddler="$:/state/slipstream/split-picker" text="no" $timestamp="no"/>
+						<$action-setfield $tiddler="$:/state/slipstream/active-pane" text="primary" $timestamp="no"/>
+						<$action-setfield $tiddler="$:/temp/volatile/slipstream/split-search" text="" $timestamp="no"/>
 					<%else%>
-						<$action-setfield $tiddler="$:/state/slipstream/split-tiddler" text=<<activeTid>> $timestamp="no"/>
+						<$action-setfield $tiddler="$:/state/slipstream/split-open" text="yes" $timestamp="no"/>
+						<$action-setfield $tiddler="$:/state/slipstream/split-picker" text="yes" $timestamp="no"/>
+						<$action-setfield $tiddler="$:/state/slipstream/active-pane" text="secondary" $timestamp="no"/>
 					<%endif%>
 					<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 						<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>

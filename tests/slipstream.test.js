@@ -3208,6 +3208,83 @@ describe("Slipstream Plugin ($:/plugins/mblackman/slipstream)", () => {
     expect(css).toContain("--mn-tabbar-height");
     expect(css).toContain("--mn-split-ratio");
   });
+
+  test("Split View UX overhaul: Note Picker, Active Pane Focus, Title Editing, River Toggle, and Smart Inspector Auto-Collapse", () => {
+    // 1. Command shadow tiddler registered
+    expect($tw.wiki.isShadowTiddler("$:/plugins/mblackman/slipstream/commands/toggle-split-view")).toBe(true);
+
+    // 2. Opening Split View with split-open=yes (empty split-tiddler) renders built-in Note Picker
+    $tw.wiki.addTiddler({ title: "$:/info/browser/window/system/main/client/width", text: "1440" });
+    $tw.wiki.addTiddler({ title: "$:/StoryList", list: ["Welcome to Slipstream", "Knowledge Base"] });
+    $tw.wiki.addTiddler({ title: "$:/HistoryList", "current-tiddler": "Welcome to Slipstream" });
+    $tw.wiki.addTiddler({ title: "$:/state/slipstream/split-open", text: "yes" });
+    $tw.wiki.addTiddler({ title: "$:/state/slipstream/split-picker", text: "yes" });
+    $tw.wiki.addTiddler({ title: "$:/state/slipstream/active-pane", text: "secondary" });
+    $tw.wiki.deleteTiddler("$:/state/slipstream/split-tiddler");
+
+    const pickerHtml = $tw.wiki.renderTiddler("text/html", "$:/plugins/mblackman/slipstream/ui/Layout");
+    expect(pickerHtml).toContain("mn-split-active");
+    expect(pickerHtml).toContain("mn-split-picker");
+    expect(pickerHtml).toContain("mn-pane-focused");
+    expect(pickerHtml).toContain("Open a Note Side-by-Side");
+
+    // 3. Selecting a note renders clickable title switcher and routes RightInspector to focused secondary pane
+    $tw.wiki.addTiddler({ title: "$:/state/slipstream/split-tiddler", text: "Knowledge Base" });
+    $tw.wiki.addTiddler({ title: "$:/state/slipstream/split-picker", text: "no" });
+    const splitLoadedHtml = $tw.wiki.renderTiddler("text/html", "$:/plugins/mblackman/slipstream/ui/SplitPane");
+    expect(splitLoadedHtml).toContain("mn-split-title-switcher");
+    expect(splitLoadedHtml).not.toContain("mn-split-picker-heading");
+    expect(splitLoadedHtml).toContain('data-tiddler-title="Knowledge Base"');
+    expect(splitLoadedHtml).not.toContain('data-tiddler-title="$:/core/ui/ViewTemplate"');
+
+    const inspectorHtml = $tw.wiki.renderTiddler("text/html", "$:/plugins/mblackman/slipstream/ui/RightInspector");
+    expect(inspectorHtml).toContain("Knowledge Base");
+
+    // 4. Editing a draft in Split Pane renders editable draft.title input in header
+    $tw.wiki.addTiddler({
+      title: "Draft of 'Knowledge Base'",
+      "draft.of": "Knowledge Base",
+      "draft.title": "Knowledge Base",
+      text: "Draft body"
+    });
+    $tw.wiki.addTiddler({ title: "$:/state/slipstream/split-tiddler", text: "Draft of 'Knowledge Base'" });
+    const splitEditHtml = $tw.wiki.renderTiddler("text/html", "$:/plugins/mblackman/slipstream/ui/SplitPane");
+    expect(splitEditHtml).toContain("mn-split-title-input");
+    $tw.wiki.deleteTiddler("Draft of 'Knowledge Base'");
+
+    // 5. Story River mode exposes Split toggle in TopBar
+    $tw.wiki.addTiddler({ title: "$:/config/slipstream/desktop-mode", text: "river" });
+    const riverTopBarHtml = $tw.wiki.renderTiddler("text/html", "$:/plugins/mblackman/slipstream/ui/TopBar");
+    expect(riverTopBarHtml).toContain("mn-topbar-split-btn");
+    $tw.wiki.deleteTiddler("$:/config/slipstream/desktop-mode");
+
+    // 6. Smart Right Inspector auto-collapse (< 1560px) and restore on close
+    const syncHistory = require(path.join(PLUGIN_DIR, "startup/sync-history.js"));
+    $tw.wiki.addTiddler({ title: "$:/info/browser/window/system/main/client/width", text: "1440" });
+    $tw.wiki.addTiddler({ title: "$:/state/slipstream/right-panel", text: "yes" });
+    $tw.wiki.deleteTiddler("$:/temp/slipstream/split-auto-collapsed-right");
+
+    syncHistory.syncSplitRightInspector($tw.wiki, false, true);
+    expect($tw.wiki.getTiddlerText("$:/state/slipstream/right-panel")).toBe("no");
+    expect($tw.wiki.getTiddlerText("$:/temp/slipstream/split-auto-collapsed-right")).toBe("yes");
+
+    syncHistory.syncSplitRightInspector($tw.wiki, true, false);
+    expect($tw.wiki.getTiddlerText("$:/state/slipstream/right-panel")).toBe("yes");
+    expect($tw.wiki.getTiddlerText("$:/temp/slipstream/split-auto-collapsed-right")).toBe("");
+
+    // Ultrawide (>= 1560px) keeps Right Inspector open
+    $tw.wiki.addTiddler({ title: "$:/info/browser/window/system/main/client/width", text: "1680" });
+    syncHistory.syncSplitRightInspector($tw.wiki, false, true);
+    expect($tw.wiki.getTiddlerText("$:/state/slipstream/right-panel")).toBe("yes");
+
+    // Cleanup state
+    $tw.wiki.deleteTiddler("$:/state/slipstream/split-open");
+    $tw.wiki.deleteTiddler("$:/state/slipstream/split-tiddler");
+    $tw.wiki.deleteTiddler("$:/state/slipstream/split-picker");
+    $tw.wiki.deleteTiddler("$:/state/slipstream/active-pane");
+    $tw.wiki.deleteTiddler("$:/state/slipstream/right-panel");
+    $tw.wiki.deleteTiddler("$:/temp/slipstream/split-auto-collapsed-right");
+  });
 });
 
 

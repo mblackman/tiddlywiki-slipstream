@@ -1,0 +1,21 @@
+title: $:/plugins/mblackman/slipstream/commands/toggle-split-view
+tags: $:/tags/Slipstream/Command
+caption: Toggle Split View
+description: Open or close the side-by-side Split View pane on desktop
+category: Workspace
+shortcut: Alt+\
+icon: $:/core/images/storyview-classic
+type: text/vnd.tiddlywiki
+
+\whitespace trim
+<%if [{$:/state/slipstream/split-open}match[yes]] :or[{$:/state/slipstream/split-tiddler}trim[]!is[blank]] %>
+	<$action-setfield $tiddler="$:/state/slipstream/split-open" text="" $timestamp="no"/>
+	<$action-setfield $tiddler="$:/state/slipstream/split-tiddler" text="" $timestamp="no"/>
+	<$action-setfield $tiddler="$:/state/slipstream/split-picker" text="no" $timestamp="no"/>
+	<$action-setfield $tiddler="$:/state/slipstream/active-pane" text="primary" $timestamp="no"/>
+	<$action-setfield $tiddler="$:/temp/volatile/slipstream/split-search" text="" $timestamp="no"/>
+<%else%>
+	<$action-setfield $tiddler="$:/state/slipstream/split-open" text="yes" $timestamp="no"/>
+	<$action-setfield $tiddler="$:/state/slipstream/split-picker" text="yes" $timestamp="no"/>
+	<$action-setfield $tiddler="$:/state/slipstream/active-pane" text="secondary" $timestamp="no"/>
+<%endif%>

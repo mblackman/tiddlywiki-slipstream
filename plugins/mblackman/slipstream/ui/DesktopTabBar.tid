@@ -23,13 +23,16 @@ type: text/vnd.tiddlywiki
 <nav class="mn-desktop-tabbar mn-desktop-only tc-adjust-top-of-scroll" aria-label="Open notes" data-tabbar-height="38">
 	<div class="mn-desktop-tabbar-list" role="tablist">
 		<$list filter="[list[$:/StoryList]]">
-			<$let isActive={{{ [<currentTiddler>match<.active-tiddler>then[yes]else[no]] }}}>
+			<$let
+				isActive={{{ [<currentTiddler>match<.active-tiddler>then[yes]else[no]] }}}
+				isSplit={{{ [<currentTiddler>match{$:/state/slipstream/split-tiddler}then[yes]else[no]] }}}
+			>
 				<$droppable actions=<<tab-drop-actions>> enable=<<tv-enable-drag-and-drop>> tag="div" class="mn-desktop-tab-slot">
 					<div class="tc-droppable-placeholder"/>
 					<$draggable
 						tiddler=<<currentTiddler>>
 						tag="div"
-						class={{{ [[mn-desktop-tab]] [<isActive>match[yes]then[mn-desktop-tab-active]] +[join[ ]] }}}
+						class={{{ [[mn-desktop-tab]] [<isActive>match[yes]then[mn-desktop-tab-active]] [<isSplit>match[yes]then[mn-desktop-tab-split]] +[join[ ]] }}}
 					>
 						<$button
 							to=<<currentTiddler>>
@@ -40,6 +43,9 @@ type: text/vnd.tiddlywiki
 						>
 							<%if [<currentTiddler>has[draft.of]] %>
 								<span class="mn-badge mn-desktop-tab-draft">Draft</span>
+							<%endif%>
+							<%if [<isSplit>match[yes]] %>
+								<span class="mn-desktop-tab-split-dot" title="Open in Split View" aria-hidden="true"></span>
 							<%endif%>
 							<span class="mn-desktop-tab-label">
 								<$view field="caption"><$text text=<<currentTiddler>>/></$view>

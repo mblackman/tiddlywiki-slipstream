@@ -16,7 +16,9 @@ type: text/vnd.tiddlywiki
 \procedure wikilink-open() [[
 \procedure wikilink-close() ]]
 
-\function .active-tiddler() [list[$:/StoryList]match{$:/HistoryList!!current-tiddler}] ~[list[$:/StoryList]first[]]
+\function .split-viewport-ok() [{$:/info/browser/window/system/main/client/width}!is[blank]else[1440]compare:number:gteq[1200]then[yes]else[no]]
+\function .focused-split-tiddler() [.split-viewport-ok[]match[yes]then{$:/state/slipstream/active-pane}match[secondary]then{$:/state/slipstream/split-tiddler}trim[]!is[blank]]
+\function .active-tiddler() [.focused-split-tiddler[]] ~[list[$:/StoryList]match{$:/HistoryList!!current-tiddler}] ~[list[$:/StoryList]first[]]
 \function .is-markdown(tid) [<tid>field:type[text/markdown]then[yes]] ~[<tid>field:type[text/x-markdown]then[yes]] ~[[no]]
 \function .outline-headings(tid) [.is-markdown<tid>match[yes]] :then[<tid>get[text]splitregexp[\n]trim[]regexp<re-heading-md>] :else[<tid>get[text]splitregexp[\n]trim[]regexp<re-heading-wiki>]
 \function .backlinks-count() [.active-tiddler[]backlinks[]!is[system]count[]]

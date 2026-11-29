@@ -527,6 +527,33 @@ var SHORTCUTS = [
 		}
 	},
 	{
+		id: "toggle-split-view",
+		match: function(e, keyLower, isCmdOrCtrl) {
+			return !isCmdOrCtrl && e.altKey && !e.shiftKey && (e.key === "\\" || e.code === "Backslash");
+		},
+		allowInInput: true,
+		allowInEditor: true,
+		run: function(ctx) {
+			var vpWidth = getViewportWidth(ctx.wiki);
+			if(vpWidth < 1200) {
+				return false;
+			}
+			var isOpen = isSplitStateOpen(ctx.wiki);
+			if(isOpen) {
+				setStateIfChanged(ctx.wiki, "$:/state/slipstream/split-open", "");
+				setStateIfChanged(ctx.wiki, "$:/state/slipstream/split-tiddler", "");
+				setStateIfChanged(ctx.wiki, "$:/state/slipstream/split-picker", "no");
+				setStateIfChanged(ctx.wiki, "$:/state/slipstream/active-pane", "primary");
+				setStateIfChanged(ctx.wiki, "$:/temp/volatile/slipstream/split-search", "");
+			} else {
+				setStateIfChanged(ctx.wiki, "$:/state/slipstream/split-open", "yes");
+				setStateIfChanged(ctx.wiki, "$:/state/slipstream/split-picker", "yes");
+				setStateIfChanged(ctx.wiki, "$:/state/slipstream/active-pane", "secondary");
+			}
+			return true;
+		}
+	},
+	{
 		id: "toggle-zen-mode",
 		match: function(e, keyLower, isCmdOrCtrl) {
 			return !isCmdOrCtrl && e.altKey && e.shiftKey && (keyLower === "f" || e.code === "KeyF");
@@ -1007,8 +1034,63 @@ exports.popClosedFromHistory = function(historyData, closedTitle, nextCurrent, w
 	return trimmed;
 };
 
+var SPLIT_AUTO_COLLAPSE_BREAKPOINT = 1560;
+var expectedAutoRightValue = null;
+
+function getViewportWidth(wiki) {
+	var w = wiki || (typeof $tw !== "undefined" ? $tw.wiki : null);
+	if(w && typeof w.getTiddlerText === "function") {
+		var raw = (w.getTiddlerText("$:/info/browser/window/system/main/client/width") || "").trim();
+		var parsed = parseInt(raw, 10);
+		if(!isNaN(parsed) && parsed > 0) {
+			return parsed;
+		}
+	}
+	if(typeof window !== "undefined" && typeof window.innerWidth === "number" && window.innerWidth > 0) {
+		return window.innerWidth;
+	}
+	return 1440;
+}
+
+function isSplitStateOpen(wiki) {
+	var w = wiki || (typeof $tw !== "undefined" ? $tw.wiki : null);
+	if(!w || typeof w.getTiddlerText !== "function") {
+		return false;
+	}
+	var splitOpen = (w.getTiddlerText("$:/state/slipstream/split-open") || "").trim();
+	var splitTid = (w.getTiddlerText("$:/state/slipstream/split-tiddler") || "").trim();
+	return splitOpen === "yes" || splitTid.length > 0;
+}
+
+function syncSplitRightInspector(wiki, wasOpen, isNowOpen) {
+	var w = wiki || (typeof $tw !== "undefined" ? $tw.wiki : null);
+	if(!w) {
+		return;
+	}
+	if(!wasOpen && isNowOpen) {
+		var vpWidth = getViewportWidth(w);
+		var rightState = (w.getTiddlerText("$:/state/slipstream/right-panel") || "").trim();
+		if(vpWidth >= 1200 && vpWidth < SPLIT_AUTO_COLLAPSE_BREAKPOINT && rightState !== "no") {
+			expectedAutoRightValue = "no";
+			setStateIfChanged(w, "$:/temp/slipstream/split-auto-collapsed-right", "yes");
+			setStateIfChanged(w, "$:/state/slipstream/right-panel", "no");
+		}
+	} else if(wasOpen && !isNowOpen) {
+		setStateIfChanged(w, "$:/state/slipstream/active-pane", "primary");
+		var autoCollapsed = (w.getTiddlerText("$:/temp/slipstream/split-auto-collapsed-right") || "").trim();
+		if(autoCollapsed === "yes") {
+			expectedAutoRightValue = "yes";
+			setStateIfChanged(w, "$:/temp/slipstream/split-auto-collapsed-right", "");
+			setStateIfChanged(w, "$:/state/slipstream/right-panel", "yes");
+		}
+	}
+}
+
+exports.syncSplitRightInspector = syncSplitRightInspector;
+
 exports.startup = function() {
 	var lastStoryList = $tw.wiki.getTiddlerList("$:/StoryList");
+	var lastSplitOpen = isSplitStateOpen($tw.wiki);
 
 	// Seed navigation stack with initial active tiddler
 	var initialActive = getActiveTiddlerTitle($tw.wiki);
@@ -1075,6 +1157,26 @@ exports.startup = function() {
 				recordNavigation(latestCurrent, $tw.wiki);
 			}
 		}
+
+		if((changes["$:/state/slipstream/split-open"] || changes["$:/state/slipstream/split-tiddler"]) && isSlipstreamLayout($tw.wiki)) {
+			var nowSplitOpen = isSplitStateOpen($tw.wiki);
+			if(nowSplitOpen !== lastSplitOpen) {
+				syncSplitRightInspector($tw.wiki, lastSplitOpen, nowSplitOpen);
+				lastSplitOpen = nowSplitOpen;
+			}
+		}
+
+		if(changes["$:/state/slipstream/right-panel"] && isSlipstreamLayout($tw.wiki)) {
+			var latestRightPanel = ($tw.wiki.getTiddlerText("$:/state/slipstream/right-panel") || "").trim();
+			if(expectedAutoRightValue !== null && latestRightPanel === expectedAutoRightValue) {
+				expectedAutoRightValue = null;
+			} else {
+				expectedAutoRightValue = null;
+				if(($tw.wiki.getTiddlerText("$:/temp/slipstream/split-auto-collapsed-right") || "").trim() === "yes") {
+					setStateIfChanged($tw.wiki, "$:/temp/slipstream/split-auto-collapsed-right", "");
+				}
+			}
+		}
 	});
 
 	if($tw.browser && $tw.rootWidget) {
@@ -1093,8 +1195,24 @@ exports.startup = function() {
 		});
 
 		if(typeof document !== "undefined" && typeof window !== "undefined") {
+			function updateActivePaneFromTarget(target) {
+				if(!target || typeof target.closest !== "function" || !isSlipstreamLayout($tw.wiki) || !isSplitStateOpen($tw.wiki)) {
+					return;
+				}
+				if(target.closest(".mn-split-pane")) {
+					setStateIfChanged($tw.wiki, "$:/state/slipstream/active-pane", "secondary");
+				} else if(target.closest(".mn-split-primary, .mn-desktop-tab-btn")) {
+					setStateIfChanged($tw.wiki, "$:/state/slipstream/active-pane", "primary");
+				}
+			}
+
+			document.addEventListener("pointerdown", function(event) {
+				updateActivePaneFromTarget(event && event.target);
+			}, true);
+
 			document.addEventListener("focusin", function(event) {
 				var target = event && event.target;
+				updateActivePaneFromTarget(target);
 				if(target && target.classList && target.classList.contains("mn-field-input-name")) {
 					var existingListId = target.getAttribute("list");
 					if(existingListId && document.getElementById(existingListId)) {

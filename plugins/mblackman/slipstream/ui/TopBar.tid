@@ -7,6 +7,8 @@ type: text/vnd.tiddlywiki
 \function .is-left-open() [.is-mobile[]match[yes]] :then[{$:/state/slipstream/left-panel}match[yes]then[yes]else[no]] :else[{$:/state/slipstream/left-panel}match[no]then[no]else[yes]]
 \function .active-tiddler() [list[$:/StoryList]match{$:/HistoryList!!current-tiddler}] ~[list[$:/StoryList]first[]]
 \function .active-title() [.active-tiddler[]get[draft.title]] ~[.active-tiddler[]get[caption]] ~[.active-tiddler[]]
+\function .is-split-open() [{$:/state/slipstream/split-open}match[yes]then[yes]] ~[{$:/state/slipstream/split-tiddler}trim[]!is[blank]then[yes]] ~[[no]]
+\function .is-river-mode() [{$:/config/slipstream/desktop-mode}match[river]then[yes]else[no]]
 
 \procedure clean-snippet-prefix() ^[#\*\>]+\s*
 \procedure snippet-skip-pragma() ^\\(procedure|function|widget|define|whitespace|import|rules|end)\b
@@ -129,6 +131,16 @@ type: text/vnd.tiddlywiki
 <$action-setfield $tiddler="$:/state/slipstream/search-selected" text="" $timestamp="no"/>
 \end
 
+\procedure search-open-split-actions(noteTitle)
+<%if [<noteTitle>!is[blank]] %>
+	<$action-setfield $tiddler="$:/state/slipstream/split-open" text="yes" $timestamp="no"/>
+	<$action-setfield $tiddler="$:/state/slipstream/split-tiddler" text=<<noteTitle>> $timestamp="no"/>
+	<$action-setfield $tiddler="$:/state/slipstream/split-picker" text="no" $timestamp="no"/>
+	<$action-setfield $tiddler="$:/state/slipstream/active-pane" text="secondary" $timestamp="no"/>
+	<<search-close-actions>>
+<%endif%>
+\end
+
 \procedure search-create-note-actions(noteTitle)
 <%if [<noteTitle>!is[blank]] %>
 	<$action-sendmessage $message="tm-new-tiddler" title=<<noteTitle>>/>
@@ -202,6 +214,14 @@ type: text/vnd.tiddlywiki
 					<$action-sendmessage $message="tm-edit-tiddler" $param=<<currentSel>>/>
 					<<search-close-actions>>
 				<%endif%>
+			<%elseif [<event-key-descriptor>match[alt+enter]] %>
+				<%if [<mode>match[prefix-command]] :filter[<currentSel>!is[blank]] %>
+					<$transclude $variable="execute-command-actions" cmdTid=<<currentSel>>/>
+				<%elseif [<currentSel>match[__CREATE__]] %>
+					<$transclude $variable="search-create-note-actions" noteTitle=<<q>>/>
+				<%elseif [<currentSel>!is[blank]] %>
+					<$transclude $variable="search-open-split-actions" noteTitle=<<currentSel>>/>
+				<%endif%>
 			<%elseif [<event-key-descriptor>match[escape]] [<event-key-descriptor>match[((input-cancel))]] %>
 				<<search-close-actions>>
 			<%elseif [<event-key-descriptor>match[((advanced-search-sidebar))]] [<event-key-descriptor>match[ctrl+shift+a]] [<event-key-descriptor>match[cmd+shift+a]] %>
@@ -253,52 +273,62 @@ type: text/vnd.tiddlywiki
 
 \procedure search-result-item(itemTid, showSnippet:"no", queryText:"")
 <$tiddler tiddler=<<itemTid>>>
-	<$button
-		to=<<itemTid>>
-		role="option"
-		aria-selected={{{ [<itemTid>match<activeSel>then[true]else[false]] }}}
-		class={{{ [[mn-nav-item mn-search-result-item tc-btn-invisible]] [<itemTid>match<activeSel>then[mn-search-item-selected]] +[join[ ]] }}}
-	>
-		<div class="mn-search-result-main">
-			<div class="mn-search-result-top">
-				<span class="mn-search-result-title-wrap">
-					<%if [<itemTid>get[ss-icon]!is[blank]] %>
-						<span class="mn-search-result-icon"><$text text={{{ [<itemTid>get[ss-icon]] }}}/></span>
-					<%elseif [<itemTid>get[mn-icon]!is[blank]] %>
-						<span class="mn-search-result-icon"><$text text={{{ [<itemTid>get[mn-icon]] }}}/></span>
-					<%elseif [<itemTid>get[icon]!is[blank]] %>
-						<span class="mn-search-result-icon"><$transclude $tiddler={{{ [<itemTid>get[icon]] }}}/></span>
-					<%endif%>
-					<span class="mn-search-result-title"><$view field="caption"><$view field="title"/></$view></span>
-					<%if [<itemTid>has[caption]] :and[<itemTid>get[caption]!match<itemTid>] %>
-						<span class="mn-search-result-subtitle"><$text text=<<itemTid>>/></span>
-					<%endif%>
-					<%if [<itemTid>tag[$:/tags/Pinned]] %>
-						<span class="mn-search-pin-indicator" title="Pinned shortcut">★</span>
-					<%endif%>
-				</span>
-				<span class="mn-search-result-meta">
-					<$list filter="[<itemTid>tags[]!is[system]sort[title]limit[2]]" variable="tagItem">
-						<span class="mn-search-tag-pill"><$text text=<<tagItem>>/></span>
-					</$list>
-					<%if [<itemTid>has[modified]] %>
-						<span class="mn-prop-label mn-search-date"><$view field="modified" format="relativedate"/></span>
-					<%endif%>
-				</span>
-			</div>
-			<%if [<showSnippet>match[yes]] :and[<queryText>minlength[1]] %>
-				<$let excerpt={{{ [.snippet<itemTid>,<queryText>] }}}>
-					<%if [<excerpt>!is[blank]] %>
-						<div class="mn-search-result-snippet"><$text text=<<excerpt>>/></div>
-					<%endif%>
-				</$let>
-			<%elseif [<mode>match[prefix-field]] :and[<fName>!is[blank]] %>
-				<div class="mn-search-result-snippet">
-					<span class="mn-field-name"><$text text=<<fName>>/>:</span>&#32;<$text text={{{ [<itemTid>get<fName>] }}}/>
+	<div class={{{ [[mn-search-result-row]] [<itemTid>match<activeSel>then[mn-search-row-selected]] +[join[ ]] }}}>
+		<$button
+			to=<<itemTid>>
+			role="option"
+			aria-selected={{{ [<itemTid>match<activeSel>then[true]else[false]] }}}
+			class={{{ [[mn-nav-item mn-search-result-item tc-btn-invisible]] [<itemTid>match<activeSel>then[mn-search-item-selected]] +[join[ ]] }}}
+		>
+			<div class="mn-search-result-main">
+				<div class="mn-search-result-top">
+					<span class="mn-search-result-title-wrap">
+						<%if [<itemTid>get[ss-icon]!is[blank]] %>
+							<span class="mn-search-result-icon"><$text text={{{ [<itemTid>get[ss-icon]] }}}/></span>
+						<%elseif [<itemTid>get[mn-icon]!is[blank]] %>
+							<span class="mn-search-result-icon"><$text text={{{ [<itemTid>get[mn-icon]] }}}/></span>
+						<%elseif [<itemTid>get[icon]!is[blank]] %>
+							<span class="mn-search-result-icon"><$transclude $tiddler={{{ [<itemTid>get[icon]] }}}/></span>
+						<%endif%>
+						<span class="mn-search-result-title"><$view field="caption"><$view field="title"/></$view></span>
+						<%if [<itemTid>has[caption]] :and[<itemTid>get[caption]!match<itemTid>] %>
+							<span class="mn-search-result-subtitle"><$text text=<<itemTid>>/></span>
+						<%endif%>
+						<%if [<itemTid>tag[$:/tags/Pinned]] %>
+							<span class="mn-search-pin-indicator" title="Pinned shortcut">★</span>
+						<%endif%>
+					</span>
+					<span class="mn-search-result-meta">
+						<$list filter="[<itemTid>tags[]!is[system]sort[title]limit[2]]" variable="tagItem">
+							<span class="mn-search-tag-pill"><$text text=<<tagItem>>/></span>
+						</$list>
+						<%if [<itemTid>has[modified]] %>
+							<span class="mn-prop-label mn-search-date"><$view field="modified" format="relativedate"/></span>
+						<%endif%>
+					</span>
 				</div>
-			<%endif%>
-		</div>
-	</$button>
+				<%if [<showSnippet>match[yes]] :and[<queryText>minlength[1]] %>
+					<$let excerpt={{{ [.snippet<itemTid>,<queryText>] }}}>
+						<%if [<excerpt>!is[blank]] %>
+							<div class="mn-search-result-snippet"><$text text=<<excerpt>>/></div>
+						<%endif%>
+					</$let>
+				<%elseif [<mode>match[prefix-field]] :and[<fName>!is[blank]] %>
+					<div class="mn-search-result-snippet">
+						<span class="mn-field-name"><$text text=<<fName>>/>:</span>&#32;<$text text={{{ [<itemTid>get<fName>] }}}/>
+					</div>
+				<%endif%>
+			</div>
+		</$button>
+		<$button
+			actions="""<$transclude $variable="search-open-split-actions" noteTitle=<<itemTid>>/>"""
+			class="tc-btn-invisible mn-search-split-btn mn-desktop-only"
+			tooltip="Open in Split View (Alt+Enter)"
+			aria-label={{{ [<itemTid>addprefix[Open ]addsuffix[ in Split View]] }}}
+		>
+			<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="12" y1="3" x2="12" y2="21"/></svg>
+		</$button>
+	</div>
 </$tiddler>
 \end
 
@@ -500,7 +530,7 @@ type: text/vnd.tiddlywiki
 					<div class="mn-search-footer">
 						<span class="mn-prop-label mn-search-count" role="status" aria-live="polite" aria-atomic="true">
 							<$text text=<<totalCount>>/>&#32;<%if [<totalCount>match[1]] %>match<%else%>matches<%endif%>
-							<span class="mn-desktop-only mn-search-key-hints">&#32;·&#32;<kbd>↑↓</kbd>&#32;navigate&#32;·&#32;<kbd>↵</kbd>&#32;open&#32;·&#32;<kbd>⇧↵</kbd>&#32;edit</span>
+							<span class="mn-desktop-only mn-search-key-hints">&#32;·&#32;<kbd>↑↓</kbd>&#32;navigate&#32;·&#32;<kbd>↵</kbd>&#32;open&#32;·&#32;<kbd>⌥↵</kbd>&#32;split&#32;·&#32;<kbd>⇧↵</kbd>&#32;edit</span>
 						</span>
 						<$button
 							actions=<<search-open-advanced-actions>>
@@ -646,7 +676,7 @@ type: text/vnd.tiddlywiki
 					<line x1="21" y1="21" x2="16.65" y2="16.65"/>
 				</svg>
 			</span>
-			<$keyboard key="((input-up)) ((input-down)) ((input-accept)) ((input-accept-variant)) ((input-cancel)) ((advanced-search-sidebar)) up down enter shift+enter escape ctrl+shift+a cmd+shift+a" actions=<<search-key-actions>>>
+			<$keyboard key="((input-up)) ((input-down)) ((input-accept)) ((input-accept-variant)) ((input-cancel)) ((advanced-search-sidebar)) up down enter shift+enter alt+enter escape ctrl+shift+a cmd+shift+a" actions=<<search-key-actions>>>
 				<label class="mn-search-input-label">
 					<span class="mn-sr-only">Global search</span>
 					<$edit-text
@@ -694,6 +724,33 @@ type: text/vnd.tiddlywiki
 			</svg>
 			<span>New</span>
 		</$button>
+
+		<!-- Desktop-Only: River Mode Split View Toggle (Document Mode has it in PinnedTiddlerBar) -->
+		<%if [.is-river-mode[]match[yes]] %>
+			<$button
+				class={{{ [[mn-pill-btn mn-desktop-only mn-topbar-split-btn]] [.is-split-open[]match[yes]then[mn-pill-btn-subtle-active]] +[join[ ]] }}}
+				tooltip={{{ [.is-split-open[]match[yes]then[Close Split View (Alt+\)]else[Open Split View (Alt+\)]] }}}
+				aria-label={{{ [.is-split-open[]match[yes]then[Close Split View]else[Open Split View]] }}}
+				aria-pressed={{{ [.is-split-open[]match[yes]then[true]else[false]] }}}
+			>
+				<%if [.is-split-open[]match[yes]] %>
+					<$action-setfield $tiddler="$:/state/slipstream/split-open" text="" $timestamp="no"/>
+					<$action-setfield $tiddler="$:/state/slipstream/split-tiddler" text="" $timestamp="no"/>
+					<$action-setfield $tiddler="$:/state/slipstream/split-picker" text="no" $timestamp="no"/>
+					<$action-setfield $tiddler="$:/state/slipstream/active-pane" text="primary" $timestamp="no"/>
+					<$action-setfield $tiddler="$:/temp/volatile/slipstream/split-search" text="" $timestamp="no"/>
+				<%else%>
+					<$action-setfield $tiddler="$:/state/slipstream/split-open" text="yes" $timestamp="no"/>
+					<$action-setfield $tiddler="$:/state/slipstream/split-picker" text="yes" $timestamp="no"/>
+					<$action-setfield $tiddler="$:/state/slipstream/active-pane" text="secondary" $timestamp="no"/>
+				<%endif%>
+				<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+					<line x1="12" y1="3" x2="12" y2="21"/>
+				</svg>
+				<span>Split</span>
+			</$button>
+		<%endif%>
 
 		<!-- Desktop-Only: Right Context Inspector Toggle -->
 		<$button

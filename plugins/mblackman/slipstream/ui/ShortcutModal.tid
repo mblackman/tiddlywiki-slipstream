@@ -65,6 +65,10 @@ type: text/vnd.tiddlywiki
 							<dd class="mn-shortcut-keys"><kbd>Cmd/Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>\</kbd></dd>
 						</div>
 						<div class="mn-shortcut-row">
+							<dt class="mn-shortcut-desc">Toggle Split View</dt>
+							<dd class="mn-shortcut-keys"><kbd>Alt</kbd> + <kbd>\</kbd></dd>
+						</div>
+						<div class="mn-shortcut-row">
 							<dt class="mn-shortcut-desc">Toggle Zen / Focus Mode</dt>
 							<dd class="mn-shortcut-keys"><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd></dd>
 						</div>

@@ -6213,9 +6213,58 @@ html:has(.mn-app-shell.mn-is-mobile.mn-pull-search-enabled) {
 	grid-template-columns: var(--mn-left-width, 272px) minmax(0, 1fr) 0px;
 }
 
+@media (min-width: 1200px) {
+	.mn-app-shell.mn-split-active .mn-story-container,
+	.mn-app-shell.mn-split-active .mn-story-container.tc-story-river {
+		padding: 0;
+		align-items: stretch;
+	}
+
+	.mn-app-shell.mn-split-active .mn-desktop-tabbar {
+		width: 100%;
+		margin: 0;
+	}
+
+	.mn-app-shell.mn-split-active .mn-split-primary {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		container: suite-view / inline-size;
+		min-width: 0;
+	}
+
+	.mn-app-shell.mn-split-active .mn-split-primary .mn-pinned-tiddler-bar,
+	.mn-app-shell.mn-split-active.mn-is-desktop:has(.mn-desktop-tabbar) .mn-split-primary .mn-pinned-tiddler-bar {
+		width: 100%;
+		margin: 0;
+		padding: 0.4rem 1.25rem;
+		min-height: 44px;
+		top: calc(var(--mn-topbar-height) + var(--mn-tabbar-height, 0px));
+	}
+
+	.mn-app-shell.mn-split-active .mn-split-primary .tc-tiddler-frame {
+		width: 100%;
+		max-width: var(--mn-reading-width, 840px);
+		padding: 1.25rem 1.75rem 4rem !important;
+		box-sizing: border-box;
+	}
+
+	.mn-app-shell.mn-split-active .mn-split-primary > .story-backdrop,
+	.mn-app-shell.mn-split-active .mn-split-primary > .story-frontdrop {
+		width: 100%;
+		max-width: var(--mn-reading-width, 840px);
+		padding-inline: 1.75rem;
+		box-sizing: border-box;
+	}
+
+	.mn-app-shell.mn-split-active .mn-split-primary.mn-pane-focused .mn-pinned-tiddler-bar {
+		box-shadow: inset 0 2px 0 0 var(--suite-accent, var(--mn-accent));
+	}
+}
+
 .mn-app-shell.mn-split-active .mn-split-grid.mn-split-grid-active {
 	display: grid;
-	grid-template-columns: minmax(340px, var(--mn-split-ratio, 50%)) 10px minmax(340px, 1fr);
+	grid-template-columns: minmax(280px, var(--mn-split-ratio, 50%)) 10px minmax(280px, 1fr);
 	align-items: start;
 	gap: 0;
 }
@@ -6232,18 +6281,34 @@ html:has(.mn-app-shell.mn-is-mobile.mn-pull-search-enabled) {
 	justify-content: center;
 	cursor: col-resize;
 	z-index: 210;
+	background: transparent;
+}
+
+.mn-app-shell.mn-zen-mode .mn-resizer.mn-split-resizer,
+.mn-app-shell.mn-zen-mode .mn-split-pane {
+	top: 0;
+	height: 100dvh;
 }
 
 .mn-app-shell .mn-split-pane {
 	position: sticky;
 	top: calc(var(--mn-topbar-height) + var(--mn-tabbar-height, 0px));
 	height: calc(100dvh - var(--mn-topbar-height) - var(--mn-tabbar-height, 0px));
+	display: flex;
+	flex-direction: column;
 	overflow-y: auto;
 	min-width: 0;
 	border-left: 1px solid var(--suite-border-subtle, var(--mn-border-hairline));
 	background: var(--suite-surface-primary, var(--mn-bg-surface));
 	box-sizing: border-box;
 	container: suite-view / inline-size;
+	transition: outline-color 140ms ease, background-color 140ms ease;
+}
+
+.mn-app-shell .mn-split-pane.tc-dragover {
+	outline: 2px dashed var(--suite-accent, var(--mn-accent));
+	outline-offset: -4px;
+	background: color-mix(in oklab, var(--suite-accent, var(--mn-accent)) 6%, var(--suite-surface-primary, var(--mn-bg-surface)));
 }
 
 .mn-app-shell .mn-split-pane-header {
@@ -6255,11 +6320,16 @@ html:has(.mn-app-shell.mn-is-mobile.mn-pull-search-enabled) {
 	justify-content: space-between;
 	gap: 0.5rem;
 	min-height: 44px;
-	padding: 0.4rem 0.9rem;
-	background: color-mix(in oklab, var(--suite-surface-primary, var(--mn-bg-surface)) 92%, transparent);
+	padding: 0.4rem 1rem;
+	background: color-mix(in oklab, var(--suite-surface-primary, var(--mn-bg-surface)) 94%, transparent);
 	backdrop-filter: blur(12px);
 	-webkit-backdrop-filter: blur(12px);
 	border-bottom: 1px solid var(--suite-border-subtle, var(--mn-border-hairline));
+	box-sizing: border-box;
+}
+
+.mn-app-shell .mn-split-pane.mn-pane-focused .mn-split-pane-header {
+	box-shadow: inset 0 2px 0 0 var(--suite-accent, var(--mn-accent));
 }
 
 .mn-app-shell .mn-split-pane-title-group {
@@ -6270,6 +6340,35 @@ html:has(.mn-app-shell.mn-is-mobile.mn-pull-search-enabled) {
 	flex: 1 1 auto;
 }
 
+.mn-app-shell .mn-split-title-switcher {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	min-width: 0;
+	max-width: 100%;
+	min-block-size: 30px;
+	padding: 0.2rem 0.5rem;
+	border-radius: var(--suite-radius-sm, var(--mn-radius-sm));
+	color: var(--suite-fg-primary, var(--mn-text-primary));
+	cursor: pointer;
+	transition: background 120ms ease;
+}
+
+.mn-app-shell .mn-split-title-switcher:hover:not(:disabled):not([aria-disabled="true"]) {
+	background: var(--suite-surface-hover, var(--mn-bg-hover));
+}
+
+.mn-app-shell .mn-split-title-switcher:focus-visible {
+	outline: 2px solid var(--suite-accent, var(--mn-accent));
+	outline-offset: 2px;
+}
+
+.mn-app-shell .mn-split-switcher-chevron {
+	font-size: 0.72rem;
+	color: var(--suite-fg-muted, var(--mn-text-muted));
+	flex-shrink: 0;
+}
+
 .mn-app-shell .mn-split-pane-title {
 	font-size: 0.88rem;
 	font-weight: 600;
@@ -6277,6 +6376,29 @@ html:has(.mn-app-shell.mn-is-mobile.mn-pull-search-enabled) {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+
+.mn-app-shell .mn-split-pane-placeholder {
+	color: var(--suite-fg-muted, var(--mn-text-muted));
+	font-weight: 500;
+}
+
+.mn-app-shell .mn-split-title-input {
+	flex: 1 1 auto;
+	min-width: 0;
+	width: 100%;
+	font-size: 0.88rem;
+	font-weight: 600;
+	padding: 0.2rem 0.5rem;
+	border: 1px solid var(--suite-border-control, var(--mn-border-subtle));
+	border-radius: var(--suite-radius-sm, var(--mn-radius-sm));
+	background: var(--suite-surface-input, var(--mn-bg-surface));
+	color: var(--suite-fg-primary, var(--mn-text-primary));
+}
+
+.mn-app-shell .mn-split-title-input:focus-visible {
+	outline: 2px solid var(--suite-accent, var(--mn-accent));
+	outline-offset: 2px;
 }
 
 .mn-app-shell .mn-split-pane-actions {
@@ -6298,16 +6420,244 @@ html:has(.mn-app-shell.mn-is-mobile.mn-pull-search-enabled) {
 }
 
 .mn-app-shell .mn-split-pane-body {
-	padding: 1rem 1.25rem 2.5rem;
+	flex: 1 1 auto;
+	min-width: 0;
+	padding: 1.25rem 1.75rem 3rem;
 }
 
 .mn-app-shell .mn-split-pane-body .tc-tiddler-frame {
 	width: 100%;
-	max-width: 100%;
-	margin: 0;
+	max-width: var(--mn-reading-width, 840px);
+	margin: 0 auto;
 	box-shadow: none;
 	border: none;
-	padding: 0;
+	padding: 0 !important;
+}
+
+.mn-app-shell .mn-split-pane-body .tc-tiddler-frame:not(.tc-tiddler-edit-frame) > .tc-tiddler-title .tc-tiddler-controls:not(.tc-tiddler-info-controls) {
+	display: none;
+}
+
+.mn-app-shell.mn-desktop-document-mode .mn-split-pane .tc-tiddler-edit-frame .tc-editor-toolbar {
+	top: 44px;
+	z-index: 20;
+}
+
+/* Split Pane Built-in Note Picker */
+.mn-app-shell .mn-split-picker {
+	max-width: 560px;
+	margin: 0.5rem auto 2rem;
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+}
+
+.mn-app-shell .mn-split-picker-intro {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+}
+
+.mn-app-shell .mn-split-picker-heading {
+	margin: 0;
+	font-size: 1.05rem;
+	font-weight: 650;
+	color: var(--suite-fg-primary, var(--mn-text-primary));
+}
+
+.mn-app-shell .mn-split-picker-hint {
+	margin: 0;
+	font-size: 0.8rem;
+}
+
+.mn-app-shell .mn-split-picker-search-wrap {
+	width: 100%;
+}
+
+.mn-app-shell .mn-split-picker-search {
+	width: 100%;
+	min-block-size: 36px;
+	padding: 0.45rem 0.75rem;
+	border: 1px solid var(--suite-border-control, var(--mn-border-subtle));
+	border-radius: var(--suite-radius-sm, var(--mn-radius-sm));
+	background: var(--suite-surface-input, var(--mn-bg-surface));
+	color: var(--suite-fg-primary, var(--mn-text-primary));
+	box-sizing: border-box;
+}
+
+.mn-app-shell .mn-split-picker-search:focus-visible {
+	outline: 2px solid var(--suite-accent, var(--mn-accent));
+	outline-offset: 2px;
+}
+
+.mn-app-shell .mn-split-picker-quick-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+
+.mn-app-shell .mn-split-picker-action-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	min-block-size: 32px;
+	font-size: 0.82rem;
+	border-color: var(--suite-border-control, var(--mn-border-subtle));
+}
+
+.mn-app-shell .mn-split-picker-section {
+	display: flex;
+	flex-direction: column;
+	gap: 0.3rem;
+}
+
+.mn-app-shell .mn-split-picker-section-title {
+	margin: 0;
+	padding-inline: 0.25rem;
+}
+
+.mn-app-shell .mn-split-picker-list {
+	display: flex;
+	flex-direction: column;
+	gap: 0.15rem;
+}
+
+.mn-app-shell .mn-split-picker-item {
+	width: 100%;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	min-block-size: 34px;
+	padding: 0.35rem 0.65rem;
+	border-radius: var(--suite-radius-sm, var(--mn-radius-sm));
+	text-align: left;
+	cursor: pointer;
+}
+
+.mn-app-shell .mn-split-picker-item:focus-visible {
+	outline: 2px solid var(--suite-accent, var(--mn-accent));
+	outline-offset: 2px;
+}
+
+.mn-app-shell .mn-split-picker-item-main {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.45rem;
+	min-width: 0;
+	flex: 1 1 auto;
+}
+
+.mn-app-shell .mn-split-picker-item-title {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-weight: 500;
+}
+
+.mn-app-shell .mn-split-picker-item-meta {
+	flex-shrink: 0;
+	font-size: 0.74rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.mn-app-shell .mn-split-picker-empty {
+	margin: 0.25rem 0.4rem;
+	font-size: 0.82rem;
+}
+
+/* LeftNav & DesktopTabBar & Quick Switcher Split Affordances */
+.mn-app-shell .mn-nav-split-btn {
+	opacity: 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	border-radius: var(--suite-radius-xs, 4px);
+	color: var(--suite-fg-muted, var(--mn-text-muted));
+	flex-shrink: 0;
+	cursor: pointer;
+	transition: opacity 120ms ease, background 120ms ease, color 120ms ease;
+}
+
+.mn-app-shell .mn-nav-item:hover .mn-nav-split-btn,
+.mn-app-shell .mn-nav-item:focus-within .mn-nav-split-btn,
+.mn-app-shell .mn-nav-split-btn:focus-visible {
+	opacity: 1;
+}
+
+.mn-app-shell .mn-nav-split-btn:hover:not(:disabled):not([aria-disabled="true"]) {
+	background: var(--suite-surface-hover, var(--mn-bg-hover));
+	color: var(--suite-accent, var(--mn-accent));
+}
+
+.mn-app-shell .mn-nav-split-btn:focus-visible {
+	outline: 2px solid var(--suite-accent, var(--mn-accent));
+	outline-offset: 1px;
+}
+
+.mn-app-shell .mn-split-indicator-badge {
+	font-size: 0.64rem;
+	font-weight: 600;
+	padding: 0.05rem 0.35rem;
+	border-radius: 9999px;
+	background: color-mix(in oklab, var(--suite-accent, var(--mn-accent)) 14%, transparent);
+	color: var(--suite-accent, var(--mn-accent));
+	flex-shrink: 0;
+}
+
+.mn-app-shell .mn-desktop-tab-split-dot {
+	width: 6px;
+	height: 6px;
+	border-radius: 9999px;
+	background: var(--suite-accent, var(--mn-accent));
+	flex-shrink: 0;
+}
+
+.mn-app-shell .mn-search-result-row {
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+	width: 100%;
+}
+
+.mn-app-shell .mn-search-result-row .mn-search-result-item {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.mn-app-shell .mn-search-split-btn {
+	opacity: 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	border-radius: var(--suite-radius-sm, var(--mn-radius-sm));
+	border: 1px solid transparent;
+	color: var(--suite-fg-muted, var(--mn-text-muted));
+	flex-shrink: 0;
+	cursor: pointer;
+	transition: opacity 120ms ease, background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.mn-app-shell .mn-search-result-row:hover .mn-search-split-btn,
+.mn-app-shell .mn-search-result-row:focus-within .mn-search-split-btn,
+.mn-app-shell .mn-search-result-row.mn-search-row-selected .mn-search-split-btn,
+.mn-app-shell .mn-search-split-btn:focus-visible {
+	opacity: 1;
+}
+
+.mn-app-shell .mn-search-split-btn:hover:not(:disabled):not([aria-disabled="true"]) {
+	background: var(--suite-surface-hover, var(--mn-bg-hover));
+	border-color: var(--suite-border-control, var(--mn-border-subtle));
+	color: var(--suite-accent, var(--mn-accent));
+}
+
+.mn-app-shell .mn-search-split-btn:focus-visible {
+	outline: 2px solid var(--suite-accent, var(--mn-accent));
+	outline-offset: 2px;
 }
 
 /* Responsive collapse below 1200px */
@@ -6317,7 +6667,10 @@ html:has(.mn-app-shell.mn-is-mobile.mn-pull-search-enabled) {
 	}
 
 	.mn-app-shell .mn-resizer.mn-split-resizer,
-	.mn-app-shell .mn-split-pane {
+	.mn-app-shell .mn-split-pane,
+	.mn-app-shell .mn-nav-split-btn,
+	.mn-app-shell .mn-split-indicator-badge,
+	.mn-app-shell .mn-search-split-btn {
 		display: none !important;
 	}
 }

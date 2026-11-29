@@ -37,7 +37,10 @@ type: text/vnd.tiddlywiki
 \end
 
 \procedure open-hover-preview-split()
+<$action-setfield $tiddler="$:/state/slipstream/split-open" text="yes" $timestamp="no"/>
 <$action-setfield $tiddler="$:/state/slipstream/split-tiddler" text=<<previewTid>> $timestamp="no"/>
+<$action-setfield $tiddler="$:/state/slipstream/split-picker" text="no" $timestamp="no"/>
+<$action-setfield $tiddler="$:/state/slipstream/active-pane" text="secondary" $timestamp="no"/>
 <<close-hover-preview>>
 \end
 

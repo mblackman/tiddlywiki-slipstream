@@ -238,9 +238,60 @@ test.describe("Slipstream Desktop 1440px Workspace", () => {
 		await page.setViewportSize({ width: 1440, height: 900 });
 		await waitForTwoFrames(page);
 		await page.evaluate(() => {
+			window.$tw.wiki.deleteTiddler("$:/state/slipstream/split-open");
 			window.$tw.wiki.deleteTiddler("$:/state/slipstream/split-tiddler");
+			window.$tw.wiki.deleteTiddler("$:/state/slipstream/split-picker");
 			window.$tw.wiki.deleteTiddler("$:/temp/volatile/slipstream/hover-preview");
 		});
+	});
+
+	test("Split View UX overhaul: Note Picker, flush header alignment, zero overflow at 1200px, and title editing", async ({ page }) => {
+		await openTiddler(page, "Welcome to Slipstream");
+		await openTiddler(page, "Knowledge Base");
+
+		// 1. Clicking Split toggle opens built-in Note Picker (not duplicate note) and auto-collapses Right Inspector at 1440px
+		await page.locator(".mn-split-toggle-btn").click();
+		await waitForTwoFrames(page);
+		await expect(page.locator(".mn-app-shell")).toHaveClass(/mn-split-active/);
+		await expect(page.locator(".mn-app-shell")).toHaveClass(/mn-right-collapsed/);
+		await expect(page.locator(".mn-split-picker")).toBeVisible();
+
+		// 2. Pick a note from the inline picker
+		await page.locator(".mn-split-picker-item").first().click();
+		await waitForTwoFrames(page);
+		await expect(page.locator(".mn-split-title-switcher")).toBeVisible();
+
+		// 3. Verify primary pinned bar does NOT overlap split resizer/pane, headers align flush vertically, and split body is stacked below header
+		const pinnedBox = await page.locator(".mn-pinned-tiddler-bar").boundingBox();
+		const resizerBox = await page.locator(".mn-split-resizer").boundingBox();
+		const splitHeaderBox = await page.locator(".mn-split-pane-header").boundingBox();
+		const splitBodyBox = await page.locator(".mn-split-pane-body").boundingBox();
+		expect(pinnedBox.x + pinnedBox.width).toBeLessThanOrEqual(resizerBox.x + 1);
+		expect(Math.abs(pinnedBox.y - splitHeaderBox.y)).toBeLessThanOrEqual(2);
+		expect(splitBodyBox.y).toBeGreaterThanOrEqual(splitHeaderBox.y + splitHeaderBox.height - 1);
+		expect(Math.abs(splitBodyBox.x - splitHeaderBox.x)).toBeLessThanOrEqual(2);
+		await expect(page.locator('.mn-split-pane-body .tc-tiddler-frame[data-tiddler-title="$:/core/ui/ViewTemplate"]')).toHaveCount(0);
+
+		// 4. Zero horizontal overflow at 1200px
+		await page.setViewportSize({ width: 1200, height: 900 });
+		await waitForTwoFrames(page);
+		const overflow1200 = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+		expect(overflow1200).toBeLessThanOrEqual(1);
+
+		// Restore 1440px and verify Edit mode exposes draft.title input
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await waitForTwoFrames(page);
+		await page.locator('.mn-split-pane button[aria-label="Edit note in split pane"]').click();
+		await waitForTwoFrames(page);
+		await expect(page.locator(".mn-split-title-input")).toBeVisible();
+
+		// Cancel draft and close split pane -> Right Inspector restores
+		await page.locator('.mn-split-pane button[aria-label="Discard changes"]').click();
+		await waitForTwoFrames(page);
+		await page.locator(".mn-split-close-btn").click();
+		await waitForTwoFrames(page);
+		await expect(page.locator(".mn-app-shell")).not.toHaveClass(/mn-split-active/);
+		await expect(page.locator(".mn-app-shell")).toHaveClass(/mn-right-open/);
 	});
 });
 

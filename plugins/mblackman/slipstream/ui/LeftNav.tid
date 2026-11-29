@@ -6,6 +6,15 @@ type: text/vnd.tiddlywiki
 \procedure default-pinned-filter() [all[shadows+tiddlers]tag[$:/tags/Pinned]!has[draft.of]]
 \function .pinned-filter() [{$:/config/slipstream/pinned-filter}!is[blank]else<default-pinned-filter>]
 \function .active-tiddler() [list[$:/StoryList]match{$:/HistoryList!!current-tiddler}] ~[list[$:/StoryList]first[]]
+\function .split-tiddler() [{$:/state/slipstream/split-tiddler}trim[]]
+\procedure open-in-split-actions(noteTitle)
+<%if [<noteTitle>!is[blank]] %>
+	<$action-setfield $tiddler="$:/state/slipstream/split-open" text="yes" $timestamp="no"/>
+	<$action-setfield $tiddler="$:/state/slipstream/split-tiddler" text=<<noteTitle>> $timestamp="no"/>
+	<$action-setfield $tiddler="$:/state/slipstream/split-picker" text="no" $timestamp="no"/>
+	<$action-setfield $tiddler="$:/state/slipstream/active-pane" text="secondary" $timestamp="no"/>
+<%endif%>
+\end
 \procedure drop-actions()
 <$action-listops $tiddler="$:/StoryList" $subfilter="+[insertbefore<actionTiddler>,<currentTiddler>]"/>
 \end
@@ -78,7 +87,7 @@ type: text/vnd.tiddlywiki
 						<div class="tc-sidebar-tab-open-item">
 							<$droppable actions=<<pin-drop-actions>> enable=<<tv-enable-drag-and-drop>> tag="div">
 								<div class="tc-droppable-placeholder"/>
-								<div class={{{ [[mn-nav-item tc-sidebar-tab-open-row]] [<pinItem>match<.active-tiddler>then[mn-nav-item-active]] +[join[ ]] }}}>
+								<div class={{{ [[mn-nav-item tc-sidebar-tab-open-row]] [<pinItem>match<.active-tiddler>then[mn-nav-item-active]] [<pinItem>match<.split-tiddler>then[mn-nav-item-split]] +[join[ ]] }}}>
 									<$button
 										to=<<pinItem>>
 										dragTiddler=<<pinItem>>
@@ -94,6 +103,20 @@ type: text/vnd.tiddlywiki
 										<%endif%>
 										<span style="text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><$view tiddler=<<pinItem>> field="caption"><$text text=<<pinItem>>/></$view></span>
 									</$button>
+									<%if [{$:/state/slipstream/reorder-pins}!match[yes]] %>
+										<%if [<pinItem>match<.split-tiddler>] %>
+											<span class="mn-split-indicator-badge mn-desktop-only" title="Open in Split View">Split</span>
+										<%else%>
+											<$button
+												actions="""<$transclude $variable="open-in-split-actions" noteTitle=<<pinItem>>/>"""
+												class="tc-btn-invisible tc-btn-mini mn-nav-split-btn mn-desktop-only"
+												tooltip={{{ [<pinItem>addprefix[Open ]addsuffix[ in Split View]] }}}
+												aria-label={{{ [<pinItem>addprefix[Open ]addsuffix[ in Split View]] }}}
+											>
+												<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="12" y1="3" x2="12" y2="21"/></svg>
+											</$button>
+										<%endif%>
+									<%endif%>
 									<%if [{$:/state/slipstream/reorder-pins}match[yes]] %>
 										<span class="mn-pin-reorder-actions" style="margin-left:auto;display:inline-flex;align-items:center;gap:0.15rem;flex-shrink:0;">
 											<%if [<prev>!is[blank]] %>
@@ -169,13 +192,25 @@ type: text/vnd.tiddlywiki
 				<div class="tc-sidebar-tab-open-item">
 					<$droppable actions=<<drop-actions>> enable=<<tv-enable-drag-and-drop>> tag="div">
 						<div class="tc-droppable-placeholder"/>
-						<div class={{{ [[mn-nav-item tc-sidebar-tab-open-row]] [<currentTiddler>match<.active-tiddler>then[mn-nav-item-active]] +[join[ ]] }}}>
+						<div class={{{ [[mn-nav-item tc-sidebar-tab-open-row]] [<currentTiddler>match<.active-tiddler>then[mn-nav-item-active]] [<currentTiddler>match<.split-tiddler>then[mn-nav-item-split]] +[join[ ]] }}}>
 							<$button to=<<currentTiddler>> dragTiddler=<<currentTiddler>> class="mn-card-title tc-btn-invisible" style="flex:1 1 auto;width:100%;text-align:left;display:flex;align-items:center;justify-content:flex-start;gap:0.35rem;min-width:0;">
 								<%if [<currentTiddler>has[draft.of]] %>
 									<span class="mn-badge" style="font-size:0.62rem;padding:0.05rem 0.35rem;flex-shrink:0;">Draft</span>
 								<%endif%>
 								<span style="text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><$view field="caption"><$text text=<<currentTiddler>>/></$view></span>
 							</$button>
+							<%if [<currentTiddler>match<.split-tiddler>] %>
+								<span class="mn-split-indicator-badge mn-desktop-only" title="Open in Split View">Split</span>
+							<%else%>
+								<$button
+									actions="""<$transclude $variable="open-in-split-actions" noteTitle=<<currentTiddler>>/>"""
+									class="tc-btn-invisible tc-btn-mini mn-nav-split-btn mn-desktop-only"
+									tooltip={{{ [<currentTiddler>addprefix[Open ]addsuffix[ in Split View]] }}}
+									aria-label={{{ [<currentTiddler>addprefix[Open ]addsuffix[ in Split View]] }}}
+								>
+									<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="12" y1="3" x2="12" y2="21"/></svg>
+								</$button>
+							<%endif%>
 							<$button message="tm-close-tiddler" param=<<currentTiddler>> tooltip={{$:/language/Buttons/Close/Hint}} aria-label={{$:/language/Buttons/Close/Caption}} class="tc-btn-invisible tc-btn-mini" style="margin-left:auto;"><$transclude $variable="ss-icon-close" size="13"/></$button>
 						</div>
 					</$droppable>
