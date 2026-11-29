@@ -1,0 +1,133 @@
+title: $:/plugins/mblackman/slipstream/ui/LinkPreviewPopover
+type: text/vnd.tiddlywiki
+
+\whitespace trim
+\import [[$:/plugins/mblackman/slipstream/widgets/ui-primitives]]
+
+\function .preview-breakpoint() [{$:/config/slipstream/mobile-breakpoint}!is[blank]else[1024]]
+\function .preview-is-mobile() [{$:/info/browser/window/system/main/client/width}!is[blank]compare:number:lt<.preview-breakpoint>then[yes]else[no]]
+\function .preview-target() [{$:/temp/volatile/slipstream/hover-preview}trim[]]
+\function .preview-exists(tid) [all[shadows+tiddlers]match<tid>then[yes]else[no]]
+\function .is-wide-preview(tid) [<tid>tag[Wide]then[yes]] ~[<tid>field:page-width[wide]then[yes]] ~[[no]]
+\function .is-large-preview(tid) [<tid>get[text]length[]compare:number:gt[65536]then[yes]else[no]]
+\function .is-guarded-preview(tid) [.is-wide-preview<tid>match[yes]then[yes]] ~[.is-large-preview<tid>match[yes]then[yes]] ~[[no]]
+
+\procedure preview-max-source() ^([\s\S]{1,4000})[\s\S]*$
+\procedure preview-skip-pragma() ^\\(procedure|function|widget|define|whitespace|import|rules|end)\b
+\procedure preview-skip-fence() ^```
+\procedure preview-strip-tags() <[^>]+>
+\procedure preview-unwrap-pretty-link() \[\[([^|\]]+)\|[^\]]+\]\]
+\procedure preview-unwrap-link() \[\[([^\]]+)\]\]
+\procedure preview-strip-transclude() \{\{[^}]+\}\}
+\procedure preview-strip-macro() <<[^>]+>>
+\procedure preview-collapse-ws() \s{2,}
+\procedure preview-max-len() ^(.{320}).*$
+
+\function .preview-excerpt(tid)
+[<tid>get[text]search-replace:g:regexp<preview-max-source>,[$1]splitregexp[\n]limit[80]trim[]!is[blank]!regexp<preview-skip-pragma>!regexp<preview-skip-fence>join[ ]search-replace:g:regexp<preview-strip-macro>,[ ]search-replace:g:regexp<preview-strip-tags>,[ ]search-replace:g:regexp<preview-unwrap-pretty-link>,[$1]search-replace:g:regexp<preview-unwrap-link>,[$1]search-replace:g:regexp<preview-strip-transclude>,[ ]search-replace:g[''],[]search-replace:g[//],[]search-replace:g[`],[]search-replace:g[~~],[]search-replace:g:regexp<preview-collapse-ws>,[ ]trim[]search-replace:g:regexp<preview-max-len>,[$1...]]
+\end
+
+\procedure close-hover-preview()
+<$action-setfield $tiddler="$:/temp/volatile/slipstream/hover-preview" text="" $timestamp="no"/>
+\end
+
+\procedure open-hover-preview-note()
+<$action-navigate $to=<<previewTid>>/>
+<<close-hover-preview>>
+\end
+
+\procedure open-hover-preview-split()
+<$action-setfield $tiddler="$:/state/slipstream/split-tiddler" text=<<previewTid>> $timestamp="no"/>
+<<close-hover-preview>>
+\end
+
+\procedure ss-icon-split-pane(size:"14")
+<svg class="mn-svg-icon mn-icon-split-pane" width=<<size>> height=<<size>> viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+\end
+
+<%if [.preview-is-mobile[]match[no]] :and[.preview-target[]!is[blank]] %>
+	<$let previewTid=<<.preview-target>> tv-wikilinks="no">
+		<%if [.preview-exists<previewTid>match[yes]] %>
+			<aside
+				class="mn-link-preview-popover"
+				role="dialog"
+				aria-modal="false"
+				aria-labelledby="mn-link-preview-title"
+				data-preview-tiddler=<<previewTid>>
+			>
+				<header class="mn-link-preview-header">
+					<div class="mn-link-preview-title-wrap">
+						<span id="mn-link-preview-title" class="mn-link-preview-title">
+							<$view tiddler=<<previewTid>> field="caption"><$text text=<<previewTid>>/></$view>
+						</span>
+					</div>
+					<div class="mn-link-preview-actions">
+						<$button
+							class="tc-btn-invisible mn-link-preview-btn"
+							tooltip="Open in Split View"
+							aria-label="Open in Split View"
+							actions=<<open-hover-preview-split>>
+						>
+							<$transclude $variable="ss-icon-split-pane" size="14"/>
+							<span class="mn-link-preview-btn-label">Split</span>
+						</$button>
+						<$button
+							class="tc-btn-invisible mn-link-preview-btn"
+							tooltip="Open note"
+							aria-label="Open note"
+							actions=<<open-hover-preview-note>>
+						>
+							<span class="mn-link-preview-btn-label">Open</span>
+						</$button>
+						<$button
+							class="tc-btn-invisible mn-link-preview-btn mn-link-preview-close-btn"
+							tooltip="Close preview (Esc)"
+							aria-label="Close preview"
+							actions=<<close-hover-preview>>
+						>
+							<$transclude $variable="ss-icon-close" size="14"/>
+						</$button>
+					</div>
+				</header>
+
+				<%if [<previewTid>tags[]!is[system]limit[1]] :or[<previewTid>has[modified]] :or[.is-guarded-preview<previewTid>match[yes]] %>
+					<div class="mn-link-preview-meta">
+						<%if [<previewTid>has[modified]] %>
+							<span class="mn-link-preview-date">
+								<$view tiddler=<<previewTid>> field="modified" format="relativedate"/>
+							</span>
+						<%endif%>
+						<%if [.is-wide-preview<previewTid>match[yes]] %>
+							<span class="mn-link-preview-badge">Wide</span>
+						<%elseif [.is-large-preview<previewTid>match[yes]] %>
+							<span class="mn-link-preview-badge">Large note</span>
+						<%endif%>
+						<$list filter="[<previewTid>tags[]!is[system]limit[5]]" variable="tagItem">
+							<span class="mn-link-preview-tag"><$text text=<<tagItem>>/></span>
+						</$list>
+					</div>
+				<%endif%>
+
+				<div class="mn-link-preview-body">
+					<%if [.is-guarded-preview<previewTid>match[yes]] %>
+						<p class="mn-link-preview-excerpt">
+							<$let excerpt={{{ [.preview-excerpt<previewTid>] }}}>
+								<%if [<excerpt>!is[blank]] %>
+									<$text text=<<excerpt>>/>
+								<%else%>
+									<span class="mn-prop-label">Preview excerpt unavailable. Open note to view full content.</span>
+								<%endif%>
+							</$let>
+						</p>
+					<%else%>
+						<$tiddler tiddler=<<previewTid>>>
+							<$transclude $tiddler=<<previewTid>> mode="block">
+								<p class="mn-link-preview-empty mn-prop-label">Empty note</p>
+							</$transclude>
+						</$tiddler>
+					<%endif%>
+				</div>
+			</aside>
+		<%endif%>
+	</$let>
+<%endif%>

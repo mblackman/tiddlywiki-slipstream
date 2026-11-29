@@ -1,0 +1,275 @@
+title: $:/plugins/mblackman/slipstream/ui/SplitPane
+type: text/vnd.tiddlywiki
+
+\whitespace trim
+\import [subfilter{$:/core/config/GlobalImportFilter}]
+
+\function .split-viewport-width() [{$:/info/browser/window/system/main/client/width}!is[blank]else[1440]]
+\function .is-split-viewport() [.split-viewport-width[]compare:number:gteq[1200]then[yes]else[no]]
+\function .split-tiddler() [{$:/state/slipstream/split-tiddler}]
+\function .split-active() [.is-split-viewport[]match[yes]then{$:/state/slipstream/split-tiddler}!is[blank]then[yes]else[no]]
+\function .split-is-draft() [.split-tiddler[]has[draft.of]then[yes]else[no]]
+\function .split-original-tiddler() [.split-tiddler[]get[draft.of]] ~[.split-tiddler[]]
+\function .split-link-target() [{$:/config/slipstream/split-link-target}!is[blank]else[secondary]]
+\function .split-ratio-num() [{$:/state/slipstream/split-ratio}trim[]search-replace[%],[]regexp[^\d+(\.\d+)?$]compare:number:gteq[30]compare:number:lteq[70]] ~[[50]]
+\function .is-split-modifier()
+[<event-shiftKey>match[true]then[yes]]
+~[<event-metaKey>match[true]then[yes]]
+~[<event-ctrlKey>match[true]then[yes]]
+~[<modifier>match[shift]then[yes]]
+~[<modifier>match[meta]then[yes]]
+~[<modifier>match[ctrl]then[yes]]
+~[[no]]
+\end
+
+\procedure split-navigate-actions()
+<$let
+	target=<<event-navigateTo>>
+	pref=<<.split-link-target>>
+	mod=<<.is-split-modifier>>
+>
+	<%if [<target>!is[blank]] %>
+		<%if [<pref>match[primary]] %>
+			<%if [<mod>match[yes]] %>
+				<$action-setfield $tiddler="$:/state/slipstream/split-tiddler" text=<<target>> $timestamp="no"/>
+			<%else%>
+				<$action-navigate $to=<<target>> $scroll="yes"/>
+			<%endif%>
+		<%else%>
+			<%if [<mod>match[yes]] %>
+				<$action-navigate $to=<<target>> $scroll="yes"/>
+			<%else%>
+				<$action-setfield $tiddler="$:/state/slipstream/split-tiddler" text=<<target>> $timestamp="no"/>
+			<%endif%>
+		<%endif%>
+	<%endif%>
+</$let>
+\end
+
+\procedure split-edit-actions()
+<$let
+	target={{{ [<event-param>!is[blank]else<.split-tiddler>] }}}
+	existingDraft={{{ [all[tiddlers]field:draft.of<target>first[]] }}}
+>
+	<%if [<target>!is[blank]] %>
+		<%if [<target>has[draft.of]] %>
+			<$action-setfield $tiddler="$:/state/slipstream/split-tiddler" text=<<target>> $timestamp="no"/>
+		<%elseif [<existingDraft>!is[blank]] %>
+			<$action-setfield $tiddler="$:/state/slipstream/split-tiddler" text=<<existingDraft>> $timestamp="no"/>
+		<%else%>
+			<$action-createtiddler
+				$basetitle={{{ [<target>addprefix[Draft of ']addsuffix[']] }}}
+				$template=<<target>>
+				draft.of=<<target>>
+				draft.title=<<target>>
+				$savetitle="$:/state/slipstream/split-tiddler"
+			/>
+		<%endif%>
+	<%endif%>
+</$let>
+\end
+
+\procedure split-save-actions()
+<$let
+	draftTid={{{ [<event-param>!is[blank]else<.split-tiddler>] }}}
+	origTitle={{{ [<draftTid>get[draft.of]] }}}
+	newTitle={{{ [<draftTid>get[draft.title]trim[]!is[blank]else<origTitle>] }}}
+>
+	<%if [<draftTid>!is[blank]] %>
+		<$action-sendmessage $message="tm-save-tiddler" $param=<<draftTid>> suppressNavigation="yes"/>
+		<%if [<draftTid>!is[tiddler]then<newTitle>!is[blank]] %>
+			<$action-setfield $tiddler="$:/state/slipstream/split-tiddler" text=<<newTitle>> $timestamp="no"/>
+		<%endif%>
+	<%endif%>
+</$let>
+\end
+
+\procedure split-cancel-actions()
+<$let
+	draftTid={{{ [<event-param>!is[blank]else<.split-tiddler>] }}}
+	origTitle={{{ [<draftTid>get[draft.of]!is[blank]else<draftTid>] }}}
+>
+	<%if [<draftTid>!is[blank]] %>
+		<$action-sendmessage $message="tm-cancel-tiddler" $param=<<draftTid>> suppressNavigation="yes"/>
+		<%if [<draftTid>!is[tiddler]] %>
+			<%if [<origTitle>is[tiddler]] :else[<origTitle>is[shadow]] %>
+				<$action-setfield $tiddler="$:/state/slipstream/split-tiddler" text=<<origTitle>> $timestamp="no"/>
+			<%else%>
+				<$action-setfield $tiddler="$:/state/slipstream/split-tiddler" text="" $timestamp="no"/>
+			<%endif%>
+		<%endif%>
+	<%endif%>
+</$let>
+\end
+
+\procedure split-delete-actions()
+<$let target={{{ [<event-param>!is[blank]else<.split-tiddler>] }}}>
+	<%if [<target>!is[blank]] %>
+		<$action-sendmessage $message="tm-delete-tiddler" $param=<<target>>/>
+		<%if [<target>!is[tiddler]] %>
+			<$action-setfield $tiddler="$:/state/slipstream/split-tiddler" text="" $timestamp="no"/>
+		<%endif%>
+	<%endif%>
+</$let>
+\end
+
+\procedure split-swap-actions()
+<$let
+	primaryTid=<<.active-tiddler>>
+	splitTid=<<.split-tiddler>>
+>
+	<%if [<primaryTid>!is[blank]then<splitTid>!is[blank]!match<primaryTid>] %>
+		<$action-setfield $tiddler="$:/state/slipstream/split-tiddler" text=<<primaryTid>> $timestamp="no"/>
+		<$action-setfield $tiddler="$:/HistoryList" current-tiddler=<<splitTid>> $timestamp="no"/>
+		<$action-navigate $to=<<splitTid>> $scroll="yes"/>
+	<%endif%>
+</$let>
+\end
+
+\procedure split-open-primary-actions()
+<$let splitTid=<<.split-tiddler>>>
+	<%if [<splitTid>!is[blank]] %>
+		<$action-setfield $tiddler="$:/state/slipstream/split-tiddler" text="" $timestamp="no"/>
+		<$action-setfield $tiddler="$:/HistoryList" current-tiddler=<<splitTid>> $timestamp="no"/>
+		<$action-navigate $to=<<splitTid>> $scroll="yes"/>
+	<%endif%>
+</$let>
+\end
+
+<%if [.split-active[]match[yes]] %>
+<$let
+	splitTid=<<.split-tiddler>>
+	origTid=<<.split-original-tiddler>>
+	isDraft=<<.split-is-draft>>
+>
+	<div
+		class="mn-resizer mn-split-resizer"
+		data-side="split"
+		role="separator"
+		aria-orientation="vertical"
+		aria-label="Resize split pane"
+		aria-valuenow=<<.split-ratio-num>>
+		aria-valuemin="30"
+		aria-valuemax="70"
+		title="Drag to resize split pane (Double-click to reset)"
+		tabindex="0"
+	>
+		<div class="mn-resizer-handle"></div>
+	</div>
+	<aside class="mn-split-pane mn-desktop-only" aria-label="Split view secondary note">
+		<$messagecatcher
+			$tm-navigate=<<split-navigate-actions>>
+			$tm-edit-tiddler=<<split-edit-actions>>
+			$tm-save-tiddler=<<split-save-actions>>
+			$tm-cancel-tiddler=<<split-cancel-actions>>
+			$tm-delete-tiddler=<<split-delete-actions>>
+		>
+			<header class="mn-split-pane-header">
+				<div class="mn-split-pane-title-group">
+					<%if [<isDraft>match[yes]] %>
+						<span class="mn-badge mn-split-draft-badge">Editing</span>
+						<span class="mn-split-pane-title">
+							<$view tiddler=<<splitTid>> field="draft.title"><$text text=<<origTid>>/></$view>
+						</span>
+					<%else%>
+						<%if [<splitTid>get[ss-icon]!is[blank]] %>
+							<span class="mn-split-pane-icon"><$text text={{{ [<splitTid>get[ss-icon]] }}}/></span>
+						<%elseif [<splitTid>get[mn-icon]!is[blank]] %>
+							<span class="mn-split-pane-icon"><$text text={{{ [<splitTid>get[mn-icon]] }}}/></span>
+						<%elseif [<splitTid>get[icon]!is[blank]] %>
+							<span class="mn-split-pane-icon"><$transclude $tiddler={{{ [<splitTid>get[icon]] }}}/></span>
+						<%endif%>
+						<span class="mn-split-pane-title">
+							<$view tiddler=<<splitTid>> field="caption"><$text text=<<splitTid>>/></$view>
+						</span>
+					<%endif%>
+				</div>
+				<div class="mn-split-pane-actions">
+					<$button
+						class="mn-pill-btn mn-split-action-btn"
+						actions=<<split-swap-actions>>
+						tooltip="Swap with primary note"
+						aria-label="Swap with primary note"
+					>
+						<svg class="mn-svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<polyline points="17 1 21 5 17 9"/>
+							<path d="M3 11V9a4 4 0 0 1 4-4h14"/>
+							<polyline points="7 23 3 19 7 15"/>
+							<path d="M21 13v2a4 4 0 0 1-4 4H3"/>
+						</svg>
+					</$button>
+					<$button
+						class="mn-pill-btn mn-split-action-btn"
+						actions=<<split-open-primary-actions>>
+						tooltip="Open in primary pane"
+						aria-label="Open in primary pane"
+					>
+						<svg class="mn-svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+							<polyline points="15 3 21 3 21 9"/>
+							<line x1="10" y1="14" x2="21" y2="3"/>
+						</svg>
+					</$button>
+					<%if [<isDraft>match[yes]] %>
+						<$button
+							class="mn-pill-btn mn-split-action-btn mn-pill-btn-subtle-active"
+							message="tm-save-tiddler"
+							param=<<splitTid>>
+							tooltip="Save changes"
+							aria-label="Save changes"
+						>
+							<svg class="mn-svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+								<polyline points="20 6 9 17 4 12"/>
+							</svg>
+						</$button>
+						<$button
+							class="mn-pill-btn mn-split-action-btn"
+							message="tm-cancel-tiddler"
+							param=<<splitTid>>
+							tooltip="Discard changes"
+							aria-label="Discard changes"
+						>
+							<svg class="mn-svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+								<path d="M3 7v6h6"/>
+								<path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>
+							</svg>
+						</$button>
+					<%else%>
+						<$button
+							class="mn-pill-btn mn-split-action-btn"
+							message="tm-edit-tiddler"
+							param=<<splitTid>>
+							tooltip="Edit note in split pane"
+							aria-label="Edit note in split pane"
+						>
+							<svg class="mn-svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+								<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+								<path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+							</svg>
+						</$button>
+					<%endif%>
+					<$button
+						class="mn-pill-btn mn-split-action-btn mn-split-close-btn"
+						tooltip="Close split pane"
+						aria-label="Close split pane"
+					>
+						<$action-setfield $tiddler="$:/state/slipstream/split-tiddler" text="" $timestamp="no"/>
+						<$transclude $variable="ss-icon-close" size="14"/>
+					</$button>
+				</div>
+			</header>
+			<div class="mn-split-pane-body">
+				<$tiddler tiddler=<<splitTid>>>
+					<$let storyTiddler=<<splitTid>> currentTiddler=<<splitTid>>>
+						<%if [<isDraft>match[yes]] %>
+							{{$:/core/ui/EditTemplate}}
+						<%else%>
+							{{$:/core/ui/ViewTemplate}}
+						<%endif%>
+					</$let>
+				</$tiddler>
+			</div>
+		</$messagecatcher>
+	</aside>
+</$let>
+<%endif%>

@@ -21,61 +21,130 @@ type: text/vnd.tiddlywiki
 
 <div class="mn-card" style="margin-bottom:1rem;">
 	<h4 class="mn-nav-heading">Workspace & Reading Modes</h4>
-	<div class="mn-object-prop-bar">
-		<label class="mn-prop-label" style="min-width:240px;">Desktop Workspace Mode:</label>
+	<label class="mn-object-prop-bar mn-setting-field">
+		<span class="mn-prop-label" style="min-width:240px;">Desktop Workspace Mode:</span>
 		<$select tiddler="$:/config/slipstream/desktop-mode" default="document" class="mn-select">
 			<option value="document">Focused Document (Default: single note with pinned header and sidebar switcher)</option>
 			<option value="river">Story River (Traditional multi-note vertical river)</option>
 		</$select>
-	</div>
-	<div class="mn-object-prop-bar">
-		<label class="mn-prop-label" style="min-width:240px;">Storyview Transition:</label>
+	</label>
+	<label class="mn-object-prop-bar mn-setting-field">
+		<span class="mn-prop-label" style="min-width:240px;">Storyview Transition:</span>
 		<$select tiddler="$:/config/slipstream/storyview-override" default="auto" class="mn-select">
 			<option value="auto">Automatic (Cross-fade in Focused Document and mobile; classic in Story River)</option>
 			<option value="fade">Cross-Fade (Smooth transition between active notes)</option>
 			<option value="classic">Classic (Standard vertical river)</option>
 		</$select>
-	</div>
-	<div class="mn-object-prop-bar">
-		<label class="mn-prop-label" style="min-width:240px;">When Closing a Note:</label>
+	</label>
+	<label class="mn-object-prop-bar mn-setting-field">
+		<span class="mn-prop-label" style="min-width:240px;">When Closing a Note:</span>
 		<$select tiddler="$:/config/slipstream/close-tiddler-target" default="previous" class="mn-select">
 			<option value="previous">Return to Previously Opened Note (Default: navigation history)</option>
 			<option value="story">Adjacent Note in Story List (Current river order)</option>
 		</$select>
-	</div>
+	</label>
+	<label class="mn-object-prop-bar mn-setting-field">
+		<span class="mn-prop-label" style="min-width:240px;">Top Bar Breadcrumb Mode:</span>
+		<$select tiddler="$:/config/slipstream/breadcrumb-mode" default="hierarchy" class="mn-select">
+			<option value="hierarchy">Hierarchy (Parent field or primary tag, default)</option>
+			<option value="trail">Navigation Trail (Recently visited notes)</option>
+		</$select>
+	</label>
+	<label class="mn-object-prop-bar mn-setting-field">
+		<span class="mn-prop-label" style="min-width:240px;">Global Keyboard Shortcuts:</span>
+		<$select tiddler="$:/config/slipstream/enable-shortcuts" default="yes" class="mn-select">
+			<option value="yes">Enabled (Workspace, focus, and navigation shortcuts)</option>
+			<option value="no">Disabled (Use browser and core TiddlyWiki shortcuts only)</option>
+		</$select>
+	</label>
+	<label class="mn-object-prop-bar mn-setting-field">
+		<span class="mn-prop-label" style="min-width:240px;">History Back / Forward Keys:</span>
+		<$select tiddler="$:/config/slipstream/capture-history-keys" default="yes" class="mn-select">
+			<option value="yes">Enabled (Alt+Left / Alt+Right navigate note history)</option>
+			<option value="no">Disabled (Preserve browser Back / Forward)</option>
+		</$select>
+	</label>
+	<label class="mn-object-prop-bar mn-setting-field">
+		<span class="mn-prop-label" style="min-width:240px;">Hover Link Previews:</span>
+		<$select tiddler="$:/config/slipstream/hover-preview-trigger" default="hover" class="mn-select">
+			<option value="hover">Hover (Default: 350ms dwell on desktop wikilinks)</option>
+			<option value="modifier">Modifier + Hover (Hold Cmd/Ctrl/Alt while hovering)</option>
+			<option value="off">Off (Disable hover link previews)</option>
+		</$select>
+	</label>
+	<label class="mn-object-prop-bar mn-setting-field">
+		<span class="mn-prop-label" style="min-width:240px;">Desktop Open-Notes Tab Bar:</span>
+		<$select tiddler="$:/config/slipstream/desktop-tabbar" default="auto" class="mn-select">
+			<option value="auto">Automatic (Default: show when Left Navigation is collapsed)</option>
+			<option value="always">Always Show on Desktop</option>
+			<option value="never">Never Show</option>
+		</$select>
+	</label>
+	<label class="mn-object-prop-bar mn-setting-field">
+		<span class="mn-prop-label" style="min-width:240px;">Split View Link Target:</span>
+		<$select tiddler="$:/config/slipstream/split-link-target" default="secondary" class="mn-select">
+			<option value="secondary">Secondary Pane (Default: Shift/Cmd-click opens in Primary)</option>
+			<option value="primary">Primary Story River (Shift/Cmd-click opens in Secondary)</option>
+		</$select>
+	</label>
 </div>
 
 <div class="mn-card" style="margin-bottom:1rem;">
 	<h4 class="mn-nav-heading">Layout Dimensions & Responsive Breakpoints</h4>
-	<div class="mn-object-prop-bar">
-		<label class="mn-prop-label" style="min-width:240px;">Centered Reading Width:</label>
+	<label class="mn-object-prop-bar mn-setting-field">
+		<span class="mn-prop-label" style="min-width:240px;">Centered Reading Width:</span>
 		<$edit-text tiddler="$:/config/slipstream/reading-width" field="text" default="840px" tag="input" class="mn-search-input"/>
-	</div>
-	<div class="mn-object-prop-bar">
-		<label class="mn-prop-label" style="min-width:240px;">Wide Layout Width:</label>
+	</label>
+	<label class="mn-object-prop-bar mn-setting-field">
+		<span class="mn-prop-label" style="min-width:240px;">Wide Layout Width:</span>
 		<$edit-text tiddler="$:/config/slipstream/wide-width" field="text" default="1120px" tag="input" class="mn-search-input"/>
-	</div>
-	<div class="mn-object-prop-bar">
-		<label class="mn-prop-label" style="min-width:240px;">Left Sidebar Width (This Device):</label>
+	</label>
+	<label class="mn-object-prop-bar mn-setting-field">
+		<span class="mn-prop-label" style="min-width:240px;">Left Sidebar Width (This Device):</span>
 		<$edit-text tiddler="$:/state/slipstream/left-width" default="272px" tag="input" class="mn-search-input" placeholder="272px"/>
-	</div>
-	<div class="mn-object-prop-bar">
-		<label class="mn-prop-label" style="min-width:240px;">Right Inspector Width (This Device):</label>
+	</label>
+	<label class="mn-object-prop-bar mn-setting-field">
+		<span class="mn-prop-label" style="min-width:240px;">Right Inspector Width (This Device):</span>
 		<$edit-text tiddler="$:/state/slipstream/right-width" default="272px" tag="input" class="mn-search-input" placeholder="272px"/>
-	</div>
+	</label>
 	<p class="mn-prop-label" style="margin:0.25rem 0 0.5rem;font-size:0.76rem;">Sidebar widths are saved locally per browser so each device keeps its own dimensions without syncing across other screens.</p>
-	<div class="mn-object-prop-bar">
-		<label class="mn-prop-label" style="min-width:240px;">Mobile Breakpoint (px):</label>
+	<label class="mn-object-prop-bar mn-setting-field">
+		<span class="mn-prop-label" style="min-width:240px;">Mobile Breakpoint (px):</span>
 		<$edit-text tiddler="$:/config/slipstream/mobile-breakpoint" field="text" default="1024" tag="input" class="mn-search-input"/>
-	</div>
+	</label>
+</div>
+
+<div class="mn-card" style="margin-bottom:1rem;">
+	<h4 class="mn-nav-heading">Mobile Settings</h4>
+	<label class="mn-object-prop-bar mn-setting-field">
+		<span class="mn-prop-label" style="min-width:240px;">Mobile Floating Editor Toolbar:</span>
+		<$select tiddler="$:/config/slipstream/mobile-editor-bar" default="yes" class="mn-select">
+			<option value="yes">Enabled (Keyboard-aware wikitext toolbar above soft keyboard)</option>
+			<option value="no">Disabled (Use standard editor controls only)</option>
+		</$select>
+	</label>
+	<label class="mn-object-prop-bar mn-setting-field">
+		<span class="mn-prop-label" style="min-width:240px;">Mobile Swipe Navigation:</span>
+		<$select tiddler="$:/config/slipstream/mobile-swipe-nav" default="yes" class="mn-select">
+			<option value="yes">Enabled (Edge-safe horizontal swipe between open notes)</option>
+			<option value="no">Disabled</option>
+		</$select>
+	</label>
+	<label class="mn-object-prop-bar mn-setting-field">
+		<span class="mn-prop-label" style="min-width:240px;">Mobile Pull-Down Quick Search:</span>
+		<$select tiddler="$:/config/slipstream/mobile-pull-search" default="no" class="mn-select">
+			<option value="no">Disabled (Preserve native browser pull-to-refresh)</option>
+			<option value="yes">Enabled (Pull down at top of note to open Search)</option>
+		</$select>
+	</label>
 </div>
 
 <div class="mn-card" style="margin-bottom:1rem;">
 	<h4 class="mn-nav-heading">Navigation, Filters & Metadata</h4>
-	<div class="mn-object-prop-bar">
-		<label class="mn-prop-label" style="min-width:240px;">Pinned Shortcuts Filter:</label>
+	<label class="mn-object-prop-bar mn-setting-field">
+		<span class="mn-prop-label" style="min-width:240px;">Pinned Shortcuts Filter:</span>
 		<$edit-text tiddler="$:/config/slipstream/pinned-filter" field="text" default="[all[shadows+tiddlers]tag[$:/tags/Pinned]!has[draft.of]]" tag="input" class="mn-search-input"/>
-	</div>
+	</label>
 	<div style="margin:0.75rem 0;padding:0.75rem 0.9rem;border-radius:var(--mn-radius-sm);background:var(--mn-bg-subtle, var(--mn-bg-elevated));border:1px solid var(--mn-border-subtle);">
 		<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.4rem;">
 			<span style="font-weight:600;font-size:0.84rem;">Reorder Pinned Shortcuts</span>
@@ -106,10 +175,10 @@ type: text/vnd.tiddlywiki
 							<%if [<prev>!is[blank]] %>
 								<$button class="mn-pill-btn tc-btn-mini mn-pin-action-btn" tooltip={{{ [<pinItem>addprefix[Move up ]] }}} aria-label={{{ [<pinItem>addprefix[Move up ]] }}}>
 									<$action-listops $tiddler="$:/tags/Pinned" $field="list" $filter="[enlist<currentOrder>] +[insertbefore<pinItem>,<prev>]"/>
-									↑
+									<$transclude $variable="ss-icon-arrow-up" size="13"/>
 								</$button>
 							<%else%>
-								<span class="mn-pill-btn tc-btn-mini mn-pin-action-btn mn-pin-action-disabled" style="opacity:0.25;cursor:default;" aria-hidden="true">↑</span>
+								<span class="mn-pill-btn tc-btn-mini mn-pin-action-btn mn-pin-action-disabled" style="opacity:0.25;cursor:default;" aria-hidden="true"><$transclude $variable="ss-icon-arrow-up" size="13"/></span>
 							<%endif%>
 							<%if [<next>!is[blank]] %>
 								<$button class="mn-pill-btn tc-btn-mini mn-pin-action-btn" tooltip={{{ [<pinItem>addprefix[Move down ]] }}} aria-label={{{ [<pinItem>addprefix[Move down ]] }}}>
@@ -118,15 +187,15 @@ type: text/vnd.tiddlywiki
 									<%else%>
 										<$action-listops $tiddler="$:/tags/Pinned" $field="list" $filter="[enlist<currentOrder>] +[insertbefore:end<pinItem>]"/>
 									<%endif%>
-									↓
+									<$transclude $variable="ss-icon-arrow-down" size="13"/>
 								</$button>
 							<%else%>
-								<span class="mn-pill-btn tc-btn-mini mn-pin-action-btn mn-pin-action-disabled" style="opacity:0.25;cursor:default;" aria-hidden="true">↓</span>
+								<span class="mn-pill-btn tc-btn-mini mn-pin-action-btn mn-pin-action-disabled" style="opacity:0.25;cursor:default;" aria-hidden="true"><$transclude $variable="ss-icon-arrow-down" size="13"/></span>
 							<%endif%>
 							<$button class="mn-pill-btn tc-btn-mini mn-pin-action-btn" tooltip={{{ [<pinItem>addprefix[Unpin ]] }}} aria-label={{{ [<pinItem>addprefix[Unpin ]] }}}>
 								<$action-listops $tiddler=<<pinItem>> $tags="-[[$:/tags/Pinned]]"/>
 								<$action-listops $tiddler="$:/tags/Pinned" $field="list" $subfilter="-[<pinItem>]"/>
-								✕
+								<$transclude $variable="ss-icon-close" size="13"/>
 							</$button>
 						</span>
 					</div>
@@ -134,21 +203,21 @@ type: text/vnd.tiddlywiki
 			</$list>
 		</$set>
 	</div>
-	<div class="mn-object-prop-bar">
-		<label class="mn-prop-label" style="min-width:240px;">Sidebar Navigation Tabs:</label>
+	<label class="mn-object-prop-bar mn-setting-field">
+		<span class="mn-prop-label" style="min-width:240px;">Sidebar Navigation Tabs:</span>
 		<$select tiddler="$:/config/slipstream/sidebar-tabs-style" default="wrap" class="mn-select">
 			<option value="wrap">Wrapping Pills (Default: wraps tabs across lines)</option>
 			<option value="scroll">Scrollable Strip (Single horizontal scrolling line)</option>
 		</$select>
-	</div>
-	<div class="mn-object-prop-bar">
-		<label class="mn-prop-label" style="min-width:240px;">Wide Layout Filter:</label>
+	</label>
+	<label class="mn-object-prop-bar mn-setting-field">
+		<span class="mn-prop-label" style="min-width:240px;">Wide Layout Filter:</span>
 		<$edit-text tiddler="$:/config/slipstream/wide-filter" field="text" default="[tag[Wide]] [field:page-width[wide]]" tag="input" class="mn-search-input"/>
-	</div>
-	<div class="mn-object-prop-bar">
-		<label class="mn-prop-label" style="min-width:240px;">Header Property Fields:</label>
+	</label>
+	<label class="mn-object-prop-bar mn-setting-field">
+		<span class="mn-prop-label" style="min-width:240px;">Header Property Fields:</span>
 		<$edit-text tiddler="$:/config/slipstream/default-property-fields" field="text" default="status priority mood rating media-type creator due-date" tag="input" class="mn-search-input"/>
-	</div>
+	</label>
 </div>
 
 <$button class="mn-pill-btn">

@@ -1,0 +1,68 @@
+title: $:/plugins/mblackman/slipstream/ui/DesktopTabBar
+type: text/vnd.tiddlywiki
+
+\whitespace trim
+\import [subfilter{$:/core/config/GlobalImportFilter}]
+
+\function .tabbar-breakpoint() [{$:/config/slipstream/mobile-breakpoint}!is[blank]else[1024]]
+\function .tabbar-is-mobile() [{$:/info/browser/window/system/main/client/width}!is[blank]compare:number:lt<.tabbar-breakpoint>then[yes]else[no]]
+\function .tabbar-mode() [{$:/config/slipstream/desktop-tabbar}!is[blank]] ~[{$:/config/slipstream/desktop-tab-bar}!is[blank]] ~[[auto]]
+\function .tabbar-has-story() [list[$:/StoryList]first[]!is[blank]then[yes]else[no]]
+\function .tabbar-mode-allows() [.tabbar-mode[]match[always]then[yes]] ~[.tabbar-mode[]match[auto]then{$:/state/slipstream/left-panel}match[no]then[yes]] ~[[no]]
+\function .tabbar-visible() [.tabbar-is-mobile[]match[no]then<.tabbar-has-story>match[yes]then<.tabbar-mode-allows>match[yes]then[yes]else[no]]
+
+\procedure tab-drop-actions()
+<$action-listops $tiddler="$:/StoryList" $subfilter="+[insertbefore<actionTiddler>,<currentTiddler>]"/>
+\end
+
+\procedure tab-drop-end-actions()
+<$action-listops $tiddler="$:/StoryList" $subfilter="+[insertbefore:end<actionTiddler>]"/>
+\end
+
+<%if [.tabbar-visible[]match[yes]] %>
+<nav class="mn-desktop-tabbar mn-desktop-only tc-adjust-top-of-scroll" aria-label="Open notes" data-tabbar-height="38">
+	<div class="mn-desktop-tabbar-list" role="tablist">
+		<$list filter="[list[$:/StoryList]]">
+			<$let isActive={{{ [<currentTiddler>match<.active-tiddler>then[yes]else[no]] }}}>
+				<$droppable actions=<<tab-drop-actions>> enable=<<tv-enable-drag-and-drop>> tag="div" class="mn-desktop-tab-slot">
+					<div class="tc-droppable-placeholder"/>
+					<$draggable
+						tiddler=<<currentTiddler>>
+						tag="div"
+						class={{{ [[mn-desktop-tab]] [<isActive>match[yes]then[mn-desktop-tab-active]] +[join[ ]] }}}
+					>
+						<$button
+							to=<<currentTiddler>>
+							class="tc-btn-invisible mn-desktop-tab-btn"
+							role="tab"
+							aria-selected={{{ [<isActive>match[yes]then[true]else[false]] }}}
+							tooltip={{{ [<currentTiddler>] }}}
+						>
+							<%if [<currentTiddler>has[draft.of]] %>
+								<span class="mn-badge mn-desktop-tab-draft">Draft</span>
+							<%endif%>
+							<span class="mn-desktop-tab-label">
+								<$view field="caption"><$text text=<<currentTiddler>>/></$view>
+							</span>
+						</$button>
+						<$button
+							message="tm-close-tiddler"
+							param=<<currentTiddler>>
+							class="tc-btn-invisible mn-desktop-tab-close"
+							tooltip={{$:/language/Buttons/Close/Hint}}
+							aria-label={{{ [<currentTiddler>addprefix[Close ]] }}}
+						>
+							<$transclude $variable="ss-icon-close" size="12"/>
+						</$button>
+					</$draggable>
+				</$droppable>
+			</$let>
+		</$list>
+		<$tiddler tiddler="">
+			<$droppable actions=<<tab-drop-end-actions>> enable=<<tv-enable-drag-and-drop>> tag="div" class="mn-desktop-tab-drop-end">
+				<div class="tc-droppable-placeholder"/>
+			</$droppable>
+		</$tiddler>
+	</div>
+</nav>
+<%endif%>
