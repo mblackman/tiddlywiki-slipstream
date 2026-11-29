@@ -3,14 +3,49 @@ type: text/vnd.tiddlywiki
 
 \whitespace trim
 \function .active-tiddler() [list[$:/StoryList]match{$:/HistoryList!!current-tiddler}] ~[list[$:/StoryList]first[]]
+\function .pull-cond-pass(item, tid) [<item>has[condition]then<item>] :map[<tid>subfilter{!!condition}limit[1]] +[!is[blank]]
+\function .pull-visible(item, tid) [<item>!has[condition]then[yes]] ~[.pull-cond-pass<item>,<tid>]
+\function .visible-pull-actions(tid) [all[shadows+tiddlers]tag[$:/tags/Slipstream/PullAction]!has[draft.of]] :filter[.pull-visible<currentTiddler>,<tid>]
 
-<nav class="mn-mobile-pill-strip" aria-label="Open Tiddlers Switcher">
-	<$list filter="[list[$:/StoryList]]" variable="storyItem">
-		<span class={{{ [[mn-mobile-tab-chip]] [<storyItem>match<.active-tiddler>then[mn-mobile-tab-chip-active]] +[join[ ]] }}}>
-			<$button to=<<storyItem>> class="tc-btn-invisible">
-				<$view tiddler=<<storyItem>> field="caption"><$text text=<<storyItem>>/></$view>
-			</$button>
-			<$button message="tm-close-tiddler" param=<<storyItem>> class="tc-btn-invisible" aria-label="Close tiddler">✕</$button>
-		</span>
-	</$list>
-</nav>
+<$let activeTid=<<.active-tiddler>>>
+	<%if [list[$:/StoryList]count[]compare:number:gt[1]] :or[.visible-pull-actions<activeTid>limit[1]] %>
+		<nav class="mn-mobile-pill-strip" aria-label="Open Tiddlers Switcher">
+			<%if [list[$:/StoryList]count[]compare:number:gt[1]] %>
+				<$list filter="[list[$:/StoryList]]" variable="storyItem">
+					<$let isActive={{{ [<storyItem>match<activeTid>then[yes]else[no]] }}}>
+						<span
+							class={{{ [[mn-mobile-tab-chip]] [<isActive>match[yes]then[mn-mobile-tab-chip-active]] +[join[ ]] }}}
+							data-story-title=<<storyItem>>
+						>
+							<$button to=<<storyItem>> class="tc-btn-invisible mn-mobile-tab-title">
+								<$view tiddler=<<storyItem>> field="caption"><$text text=<<storyItem>>/></$view>
+							</$button>
+							<%if [<isActive>match[yes]] %>
+								<$button message="tm-close-tiddler" param=<<storyItem>> class="tc-btn-invisible mn-mobile-tab-close" aria-label="Close tiddler"><$transclude $variable="ss-icon-close" size="12"/></$button>
+							<%endif%>
+						</span>
+					</$let>
+				</$list>
+			<%endif%>
+			<%if [.visible-pull-actions<activeTid>limit[1]] %>
+				<div class="mn-mobile-pull-actions">
+					<$list filter="[.visible-pull-actions<activeTid>]" variable="pullItem">
+						<$button
+							class="tc-btn-invisible mn-mobile-pull-action-btn"
+							tooltip={{{ [<pullItem>get[description]!is[blank]] ~[<pullItem>get[caption]!is[blank]] ~[<pullItem>] }}}
+							aria-label={{{ [<pullItem>get[caption]!is[blank]] ~[<pullItem>] }}}
+							actions="""<$let currentTiddler=<<activeTid>>><$transclude $tiddler=<<pullItem>> mode="inline"/></$let>"""
+						>
+							<%if [<pullItem>get[ss-icon]!is[blank]] %>
+								<span class="mn-pull-action-icon" aria-hidden="true"><$text text={{{ [<pullItem>get[ss-icon]] }}}/></span>
+							<%elseif [<pullItem>get[icon]!is[blank]] %>
+								<span class="mn-pull-action-icon" aria-hidden="true"><$transclude $tiddler={{{ [<pullItem>get[icon]] }}}/></span>
+							<%endif%>
+							<span class="mn-pull-action-label"><$view tiddler=<<pullItem>> field="caption"><$text text=<<pullItem>>/></$view></span>
+						</$button>
+					</$list>
+				</div>
+			<%endif%>
+		</nav>
+	<%endif%>
+</$let>
