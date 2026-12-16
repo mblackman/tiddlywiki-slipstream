@@ -2,6 +2,16 @@
 
 All notable changes to **Slipstream** (`$:/plugins/mblackman/slipstream`) are documented in this file.
 
+## [1.1.1] - 2026-12-16
+
+### Fixed
+- **Mobile Tags & Block Dropdown Viewport Clamping**: Refactored `.tc-edit-add-tag` into a column flex container with `.tc-edit-add-tag-ui` row layout, added `@media (max-width: 1023px)` width/wrapping rules for `.tc-block-dropdown`, `.tc-drop-down`, and `.tc-btn-text`, and added `clampMobilePopups()` in `mobile-keyboard.js` to keep edit-mode and view-mode popups inside the mobile viewport and above `.mn-mobile-bottombar`.
+- **Mobile Bottom Bar Visibility During Editing**: Fixed `mobile-keyboard.js` so `MobileBar` stays visible when editing title/tag fields or non-draft textareas, recognized TiddlyWiki's `iframe.tc-edit-texteditor` body editor with `ownerDocument`-safe selection/undo/save handling, and ensured `MobileEditorBar` cleanly replaces `MobileBar` only when mounted inside `.tc-tiddler-edit-frame`.
+- **Mobile Search Sheet Layout**: Added `mn-keyboard-contents` flex layout on `$keyboard` in `MobileBar.tid` and cleaned up scope pill sizing and duplicate close button visibility in the mobile search sheet.
+
+### Added
+- **Expanded Mobile E2E & Visual Regression Suite**: Added reusable `assertMobileLayoutInvariants()` helper (zero overflow, in-viewport bounds, hit-testability, `>= 44px` touch targets, z-index hierarchy) plus mobile interactive and Light/Dark visual matrix tests in `tests/e2e/`.
+
 ## [1.1.0] - 2026-11-28
 
 ### Added
