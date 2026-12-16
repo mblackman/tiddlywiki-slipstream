@@ -11,6 +11,7 @@ const {
 	closeTiddler,
 	getActiveTiddler,
 	auditNotdefGlyphs,
+	assertMobileLayoutInvariants,
 } = require("./helpers/wiki");
 
 test.describe("Slipstream Desktop 1440px Workspace", () => {
@@ -471,6 +472,292 @@ test.describe("Slipstream Mobile 390px Workspace", () => {
 		await expect(editorBar).toHaveCount(1);
 		const editorZ = await editorBar.evaluate((el) => parseInt(window.getComputedStyle(el).zIndex, 10));
 		expect(editorZ).toBe(490);
+	});
+
+	test("mobile edit mode keeps bottom bar visible across title/tags/body focus, +New, and save/cancel", async ({ page }) => {
+		// 1. Edit an existing tiddler -> title input is auto-focused; MobileBar (Cancel/Context/Save/Discard) MUST stay visible & hit-testable
+		await openTiddler(page, "Welcome to Slipstream");
+		await page.locator(".mn-mobile-bottombar button", { hasText: "Edit" }).click();
+		await waitForTwoFrames(page);
+
+		const bottomBar = page.locator(".mn-mobile-bottombar");
+		await expect(bottomBar).toBeVisible();
+		await expect(bottomBar.locator("button", { hasText: "Save" })).toBeVisible();
+		await expect(bottomBar.locator("button", { hasText: "Cancel" })).toBeVisible();
+		await assertMobileLayoutInvariants(page, expect, {
+			hitTestSelectors: [".mn-mobile-bottombar"],
+			checkTouchTargets: true,
+			checkZIndex: true,
+		});
+
+		// 2. Focus body editor (iframe or textarea) -> MobileEditorBar appears, is hit-testable, and formatting/undo/save work
+		const bodyIframe = page.locator(".tc-tiddler-edit-frame iframe.tc-edit-texteditor").first();
+		const bodyTextarea = page.locator(".tc-tiddler-edit-frame textarea.tc-edit-texteditor").first();
+		const usingIframe = await bodyIframe.isVisible().catch(() => false);
+		const editorLocator = usingIframe
+			? page.frameLocator(".tc-tiddler-edit-frame iframe.tc-edit-texteditor").first().locator("textarea")
+			: bodyTextarea;
+		await editorLocator.click();
+		await waitForTwoFrames(page);
+
+		const editorBar = page.locator(".mn-mobile-editor-bar");
+		await expect(editorBar).toBeVisible();
+		await assertMobileLayoutInvariants(page, expect, {
+			hitTestSelectors: [".mn-mobile-editor-bar"],
+			checkTouchTargets: true,
+			checkZIndex: true,
+		});
+
+		// Verify Bold + Undo via MobileEditorBar sync to the draft tiddler without losing caret selection
+		const beforeText = await editorLocator.evaluate((el) => {
+			el.setSelectionRange(0, 5);
+			return el.value.slice(0, 12);
+		});
+		await editorBar.locator('button[data-mn-ed-action="bold"]').click();
+		await waitForTwoFrames(page);
+		const afterBoldDraft = await page.evaluate(() => {
+			const draft = window.$tw.wiki.filterTiddlers("[has[draft.of]]")[0];
+			return draft ? window.$tw.wiki.getTiddlerText(draft).slice(0, 16) : "";
+		});
+		expect(afterBoldDraft.startsWith("''" + beforeText.slice(0, 5) + "''")).toBe(true);
+
+		await editorBar.locator('button[data-mn-ed-action="undo"]').click();
+		await waitForTwoFrames(page);
+		const afterUndoDraft = await page.evaluate(() => {
+			const draft = window.$tw.wiki.filterTiddlers("[has[draft.of]]")[0];
+			return draft ? window.$tw.wiki.getTiddlerText(draft).slice(0, 12) : "";
+		});
+		expect(afterUndoDraft).toBe(beforeText);
+
+		// 3. Dismissing keyboard from MobileEditorBar cleanly restores MobileBar (Cancel/Save)
+		await editorBar.locator('button[data-mn-ed-action="dismiss"]').click();
+		await waitForTwoFrames(page);
+		await expect(bottomBar).toBeVisible();
+		await expect(bottomBar.locator("button", { hasText: "Save" })).toBeVisible();
+		await assertMobileLayoutInvariants(page, expect, {
+			hitTestSelectors: [".mn-mobile-bottombar"],
+		});
+
+		// 4. Cancel edit -> transitions cleanly back to reading-mode MobileBar (Edit/New/Search/More)
+		await bottomBar.locator("button", { hasText: "Cancel" }).click();
+		await waitForTwoFrames(page);
+		await expect(bottomBar).toBeVisible();
+		await expect(bottomBar.locator("button", { hasText: "Edit" })).toBeVisible();
+
+		// 5. Creating a new note via + New -> MobileBar MUST be visible immediately and save cleanly
+		await bottomBar.locator("button", { hasText: "New" }).click();
+		await waitForTwoFrames(page);
+		await expect(bottomBar).toBeVisible();
+		await expect(bottomBar.locator("button", { hasText: "Save" })).toBeVisible();
+		await assertMobileLayoutInvariants(page, expect, {
+			hitTestSelectors: [".mn-mobile-bottombar"],
+			checkTouchTargets: true,
+		});
+
+		// Save the new note and verify reading-mode bottom bar returns
+		await bottomBar.locator("button", { hasText: "Save" }).click();
+		await waitForTwoFrames(page);
+		await expect(bottomBar).toBeVisible();
+		await expect(bottomBar.locator("button", { hasText: "Edit" })).toBeVisible();
+
+		// 6. Non-draft <textarea class="tc-edit-texteditor"> in View mode MUST NOT hide MobileBar
+		await page.evaluate(() => {
+			window.$tw.wiki.addTiddler({
+				title: "NonDraftTextareaCheck",
+				text: '<$edit-text tiddler="$:/temp/non-draft-ta" tag="textarea" class="tc-edit-texteditor" />',
+			});
+		});
+		await openTiddler(page, "NonDraftTextareaCheck");
+		await page.locator('.tc-tiddler-frame[data-tiddler-title="NonDraftTextareaCheck"] textarea.tc-edit-texteditor').click();
+		await waitForTwoFrames(page);
+		await expect(bottomBar).toBeVisible();
+		await assertMobileLayoutInvariants(page, expect, {
+			hitTestSelectors: [".mn-mobile-bottombar"],
+		});
+
+		// 7. Simulated visualViewport shrink (resizes-visual) updates --mn-kb-bar-top / --mn-kb-offset accurately
+		await openTiddler(page, "Welcome to Slipstream");
+		await bottomBar.locator("button", { hasText: "Edit" }).click();
+		await waitForTwoFrames(page);
+		const vvMetrics = await page.evaluate(() => {
+			const mod = window.$tw.modules.execute("$:/plugins/mblackman/slipstream/startup/mobile-keyboard.js");
+			const shell = document.querySelector(".mn-app-shell");
+			const winSim = {
+				innerWidth: 390,
+				innerHeight: 844,
+				screen: { height: 844 },
+				visualViewport: { height: 520, offsetTop: 24 },
+			};
+			const titleRes = mod.updateViewportMetrics(shell, winSim, document, window.$tw.wiki);
+			const iframe = document.querySelector(".tc-tiddler-edit-frame iframe.tc-edit-texteditor");
+			if (iframe) iframe.focus();
+			const bodyRes = mod.updateViewportMetrics(shell, winSim, document, window.$tw.wiki);
+			return { titleRes, bodyRes };
+		});
+		expect(vvMetrics.titleRes.kbOpen).toBe(false);
+		expect(vvMetrics.titleRes.kbEditing).toBe(false);
+		expect(vvMetrics.bodyRes.kbOpen).toBe(true);
+		expect(vvMetrics.bodyRes.kbEditing).toBe(true);
+		expect(vvMetrics.bodyRes.barTop).toBe(544);
+		expect(vvMetrics.bodyRes.kbOffset).toBe(300);
+		await page.locator('.mn-mobile-editor-bar button[data-mn-ed-action="dismiss"]').click();
+		await waitForTwoFrames(page);
+		await bottomBar.locator("button", { hasText: "Cancel" }).click();
+		await waitForTwoFrames(page);
+	});
+
+	test("mobile edit-mode tags dropdown is clamped inside viewport, hit-testable, and selects tags", async ({ page }) => {
+		await openTiddler(page, "Welcome to Slipstream");
+		await page.locator(".mn-mobile-bottombar button", { hasText: "Edit" }).click();
+		await waitForTwoFrames(page);
+
+		const tagDropBtn = page.locator(".tc-edit-tags button.tc-btn-dropdown").first();
+		await expect(tagDropBtn).toBeVisible();
+		await tagDropBtn.click();
+		await waitForTwoFrames(page);
+
+		const tagsDropdown = page.locator(".tc-block-dropdown.tc-block-tags-dropdown");
+		await expect(tagsDropdown).toBeVisible();
+
+		// Must be strictly inside [0, 390], zero horizontal overflow, and hit-testable
+		await assertMobileLayoutInvariants(page, expect, {
+			hitTestSelectors: [".tc-block-dropdown.tc-block-tags-dropdown", ".mn-mobile-bottombar"],
+		});
+
+		// Selecting a tag (Reference) adds it to the draft
+		const refTagBtn = tagsDropdown.locator("button, a", { hasText: "Reference" }).first();
+		await expect(refTagBtn).toBeVisible();
+		await refTagBtn.click();
+		await waitForTwoFrames(page);
+		await expect(page.locator('.tc-edit-tags > .tc-tag-label[data-tag-title="Reference"]')).toBeVisible();
+
+		// Cancel draft to keep state clean
+		await page.locator(".mn-mobile-bottombar button", { hasText: "Cancel" }).click();
+		await waitForTwoFrames(page);
+	});
+
+	test("mobile view-mode tag pill dropdowns, search sheet input width, and narrow 360px edit layout stay in-viewport", async ({ page }) => {
+		// 1. Add multiple tags to a tiddler so a tag pill sits near the right edge, then open its dropdown
+		await page.evaluate(() => {
+			window.$tw.wiki.addTiddler({
+				title: "Mobile Tag Test Note",
+				tags: ["AlphaTag", "BetaCategory", "GammaWorkspace", "DeltaRightEdgeTag"],
+				text: "Testing right-edge tag pill dropdown clamping on mobile.",
+			});
+		});
+		await openTiddler(page, "Mobile Tag Test Note");
+
+		const activeTagFrame = page.locator('.tc-tiddler-frame[data-tiddler-title="Mobile Tag Test Note"]');
+		const lastTagPill = activeTagFrame.locator(".tc-tags-wrapper .tc-tag-label").last();
+		await expect(lastTagPill).toBeVisible();
+		await lastTagPill.click();
+		await waitForTwoFrames(page);
+
+		const tagPopup = activeTagFrame.locator(".tc-tags-wrapper .tc-drop-down:not([hidden])").first();
+		await expect(tagPopup).toBeVisible();
+		await assertMobileLayoutInvariants(page, expect, {
+			hitTestSelectors: ['.tc-tiddler-frame[data-tiddler-title="Mobile Tag Test Note"] .tc-tags-wrapper .tc-drop-down:not([hidden])'],
+		});
+
+		// Dismiss popup
+		await page.locator(".mn-topbar").click({ position: { x: 180, y: 20 } });
+		await waitForTwoFrames(page);
+
+		// 2. Search sheet input spans full bar width (>= 80% of .mn-mobile-search-input-bar)
+		await page.locator(".mn-mobile-bottombar button", { hasText: "Search" }).click();
+		await waitForTwoFrames(page);
+		const searchWidths = await page.evaluate(() => {
+			const bar = document.querySelector(".mn-mobile-search-input-bar");
+			const input = document.querySelector(".mn-mobile-search-input");
+			return {
+				barW: bar ? bar.getBoundingClientRect().width : 0,
+				inputW: input ? input.getBoundingClientRect().width : 0,
+			};
+		});
+		expect(searchWidths.inputW).toBeGreaterThan(searchWidths.barW * 0.8);
+		await assertMobileLayoutInvariants(page, expect, {
+			hitTestSelectors: ["#mn-mobile-search-sheet"],
+		});
+		await page.locator("#mn-mobile-search-sheet button[aria-label='Close search sheet']").click();
+		await waitForTwoFrames(page);
+
+		// 3. Narrow 360x740 viewport: zero overflow in view, edit mode (including type selector), and tags dropdown
+		await page.setViewportSize({ width: 360, height: 740 });
+		await waitForTwoFrames(page);
+		await openTiddler(page, "Welcome to Slipstream");
+		await assertMobileLayoutInvariants(page, expect);
+
+		await page.locator(".mn-mobile-bottombar button", { hasText: "Edit" }).click();
+		await waitForTwoFrames(page);
+		await assertMobileLayoutInvariants(page, expect, {
+			hitTestSelectors: [".mn-mobile-bottombar"],
+		});
+
+		await page.locator(".tc-edit-tags button.tc-btn-dropdown").first().click();
+		await waitForTwoFrames(page);
+		await assertMobileLayoutInvariants(page, expect, {
+			hitTestSelectors: [".tc-block-dropdown.tc-block-tags-dropdown"],
+		});
+		await page.locator(".tc-edit-tags button.tc-btn-dropdown").first().click();
+		await waitForTwoFrames(page);
+
+		// Type selector & Add Field dropdowns at 360px
+		await page.locator(".tc-type-selector button.tc-btn-dropdown").first().click();
+		await waitForTwoFrames(page);
+		await assertMobileLayoutInvariants(page, expect, {
+			hitTestSelectors: [".tc-type-selector-dropdown-wrapper .tc-block-dropdown:not([hidden])"],
+		});
+		await page.locator(".mn-topbar").click({ position: { x: 180, y: 20 } });
+		await waitForTwoFrames(page);
+
+		const fieldDropBtn = page.locator(".tc-edit-field-add button.tc-btn-dropdown").first();
+		if (await fieldDropBtn.isVisible().catch(() => false)) {
+			await fieldDropBtn.click();
+			await waitForTwoFrames(page);
+			await assertMobileLayoutInvariants(page, expect, {
+				hitTestSelectors: [".tc-edit-field-add .tc-block-dropdown:not([hidden])"],
+			});
+		}
+
+		await page.locator(".mn-mobile-bottombar button", { hasText: "Cancel" }).click();
+		await waitForTwoFrames(page);
+
+		// More bottom sheet -> Export dropdown stays in-viewport
+		await page.locator(".mn-mobile-bottombar button", { hasText: "More" }).click();
+		await waitForTwoFrames(page);
+		await page.locator("#mn-mobile-action-sheet button", { hasText: "export tiddler" }).click();
+		await waitForTwoFrames(page);
+		await assertMobileLayoutInvariants(page, expect, {
+			hitTestSelectors: ["#mn-mobile-action-sheet .tc-drop-down:not([hidden])"],
+		});
+		await page.locator('button[aria-label="Close options sheet"]').first().click();
+		await waitForTwoFrames(page);
+
+		// 4. Pill strip switching and closing on mobile
+		await page.setViewportSize({ width: 390, height: 844 });
+		await waitForTwoFrames(page);
+		await openTiddler(page, "Knowledge Base");
+		await expect(page.locator(".mn-mobile-pill-strip")).toBeVisible();
+		await page.locator(".mn-mobile-pill-strip .mn-mobile-tab-title", { hasText: "Welcome" }).click();
+		await waitForTwoFrames(page);
+		expect(await getActiveTiddler(page)).toBe("Welcome to Slipstream");
+		await page.locator(".mn-mobile-pill-strip .mn-mobile-tab-close").click();
+		await waitForTwoFrames(page);
+		expect(await getActiveTiddler(page)).not.toBe("Welcome to Slipstream");
+
+		// 5. Landscape 844x390 edit mode + tags dropdown invariants
+		await page.setViewportSize({ width: 844, height: 390 });
+		await waitForTwoFrames(page);
+		await openTiddler(page, "Welcome to Slipstream");
+		await page.locator(".mn-mobile-bottombar button", { hasText: "Edit" }).click();
+		await waitForTwoFrames(page);
+		await page.locator(".tc-edit-tags button.tc-btn-dropdown").first().click();
+		await waitForTwoFrames(page);
+		await assertMobileLayoutInvariants(page, expect, {
+			hitTestSelectors: [".mn-mobile-bottombar"],
+		});
+		await page.locator(".mn-mobile-bottombar button", { hasText: "Cancel" }).click();
+		await waitForTwoFrames(page);
 	});
 });
 

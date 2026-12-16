@@ -300,12 +300,208 @@ async function auditNotdefGlyphs(page, selectors = DEFAULT_CHROME_SELECTORS) {
 	}, selectors);
 }
 
+const DEFAULT_MOBILE_OVERLAY_SELECTORS = [
+	".tc-drop-down",
+	".tc-block-dropdown",
+	".mn-bottom-sheet",
+	".mn-mobile-bottombar",
+	".mn-mobile-editor-bar",
+];
+
+async function collectMobileLayoutReport(page, options = {}) {
+	const {
+		overlaySelectors = DEFAULT_MOBILE_OVERLAY_SELECTORS,
+		hitTestSelectors = [],
+		checkTouchTargets = false,
+		checkZIndex = false,
+		tolerancePx = 1,
+	} = options;
+	const viewport = page.viewportSize();
+	const expectedVw = viewport ? viewport.width : null;
+
+	return page.evaluate(
+		({ overlaySels, hitSels, shouldCheckTouch, shouldCheckZIndex, tol, expVw }) => {
+			const vw = expVw || window.innerWidth;
+			const innerWidth = window.innerWidth;
+			const vh = window.innerHeight;
+			const scrollWidth = document.documentElement.scrollWidth;
+
+			function isVisible(el) {
+				if (!el) return false;
+				const st = window.getComputedStyle(el);
+				if (
+					st.display === "none" ||
+					st.visibility === "hidden" ||
+					parseFloat(st.opacity || "1") <= 0.05
+				) {
+					return false;
+				}
+				const rect = el.getBoundingClientRect();
+				return rect.width > 0 && rect.height > 0;
+			}
+
+			const boundsViolations = [];
+			for (const sel of overlaySels) {
+				for (const el of document.querySelectorAll(sel)) {
+					if (!isVisible(el)) continue;
+					const rect = el.getBoundingClientRect();
+					// Skip elements intentionally scrolled completely offscreen vertically
+					if (rect.bottom < 0 || rect.top > vh) continue;
+					if (rect.left < -tol || rect.right > vw + tol) {
+						boundsViolations.push({
+							selector: sel,
+							className: typeof el.className === "string" ? el.className : "",
+							left: Math.round(rect.left),
+							right: Math.round(rect.right),
+							width: Math.round(rect.width),
+							viewportWidth: vw,
+						});
+					}
+				}
+			}
+
+			const hitTestFailures = [];
+			for (const sel of hitSels) {
+				const el = Array.from(document.querySelectorAll(sel)).find(isVisible);
+				if (!el) {
+					hitTestFailures.push({ selector: sel, reason: "not-visible" });
+					continue;
+				}
+				const rect = el.getBoundingClientRect();
+				const cx = Math.min(vw - 2, Math.max(2, Math.round(rect.left + rect.width / 2)));
+				const cy = Math.min(vh - 2, Math.max(2, Math.round(rect.top + Math.min(rect.height / 2, 40))));
+				const hit = document.elementFromPoint(cx, cy);
+				const ok = Boolean(hit && (hit === el || el.contains(hit) || hit.contains(el)));
+				if (!ok) {
+					hitTestFailures.push({
+						selector: sel,
+						reason: "occluded",
+						point: { x: cx, y: cy },
+						hitTag: hit ? hit.tagName : null,
+						hitClass: hit && typeof hit.className === "string" ? hit.className : "",
+					});
+				}
+			}
+
+			const touchFailures = [];
+			if (shouldCheckTouch) {
+				const controls = document.querySelectorAll(
+					".mn-mobile-bottombar button, .mn-mobile-editor-bar button, .mn-topbar button"
+				);
+				for (const btn of controls) {
+					if (!isVisible(btn)) continue;
+					const rect = btn.getBoundingClientRect();
+					if (rect.width < 44 || rect.height < 44) {
+						touchFailures.push({
+							text: (btn.textContent || btn.getAttribute("aria-label") || "").trim(),
+							width: Math.round(rect.width),
+							height: Math.round(rect.height),
+						});
+					}
+				}
+			}
+
+			const zIndexViolations = [];
+			if (shouldCheckZIndex) {
+				const zLayers = [
+					{ name: "tiddlerFrame", sel: ".mn-story-container .tc-tiddler-frame", max: 50 },
+					{ name: "pillStrip", sel: ".mn-mobile-pill-strip", expected: 410 },
+					{ name: "topbar", sel: ".mn-topbar", expected: 420 },
+					{ name: "leftDrawer", sel: ".mn-panel-left", expected: 470 },
+					{ name: "bottombar", sel: ".mn-mobile-bottombar", expected: 480 },
+					{ name: "editorBar", sel: ".mn-mobile-editor-bar", expected: 490 },
+					{ name: "bottomSheet", sel: ".mn-backdrop", expected: 520 },
+				];
+				let prevZ = -Infinity;
+				let prevName = null;
+				for (const layer of zLayers) {
+					const el = document.querySelector(layer.sel);
+					if (!el || !isVisible(el)) continue;
+					const z = parseInt(window.getComputedStyle(el).zIndex, 10);
+					if (Number.isNaN(z)) {
+						zIndexViolations.push({ layer: layer.name, reason: "non-numeric-z-index" });
+						continue;
+					}
+					if (typeof layer.expected === "number" && z !== layer.expected) {
+						zIndexViolations.push({ layer: layer.name, expected: layer.expected, actual: z });
+					}
+					if (typeof layer.max === "number" && z > layer.max) {
+						zIndexViolations.push({ layer: layer.name, max: layer.max, actual: z });
+					}
+					if (z <= prevZ) {
+						zIndexViolations.push({ layer: layer.name, actual: z, previousLayer: prevName, previousZ: prevZ });
+					}
+					prevZ = z;
+					prevName = layer.name;
+				}
+			}
+
+			return {
+				vw,
+				innerWidth,
+				vh,
+				scrollWidth,
+				overflowPx: Math.max(scrollWidth, innerWidth) - vw,
+				boundsViolations,
+				hitTestFailures,
+				touchFailures,
+				zIndexViolations,
+			};
+		},
+		{
+			overlaySels: overlaySelectors,
+			hitSels: hitTestSelectors,
+			shouldCheckTouch: checkTouchTargets,
+			shouldCheckZIndex: checkZIndex,
+			tol: tolerancePx,
+			expVw: expectedVw,
+		}
+	);
+}
+
+async function assertMobileLayoutInvariants(page, expect, options = {}) {
+	const report = await collectMobileLayoutReport(page, options);
+	const tol = options.tolerancePx ?? 1;
+	expect(
+		report.innerWidth,
+		`Layout viewport expanded to ${report.innerWidth}px (expected ${report.vw}px; horizontal overflow caused mobile zoom-out)`
+	).toBeLessThanOrEqual(report.vw + tol);
+	expect(
+		report.scrollWidth,
+		`Horizontal overflow (${report.overflowPx}px) at viewport ${report.vw}px`
+	).toBeLessThanOrEqual(report.vw + tol);
+	expect(
+		report.boundsViolations,
+		`Visible overlays clipped outside [0, ${report.vw}px]`
+	).toEqual([]);
+	if (options.hitTestSelectors && options.hitTestSelectors.length > 0) {
+		expect(
+			report.hitTestFailures,
+			"Expected visible mobile overlays/bars to be hit-testable"
+		).toEqual([]);
+	}
+	if (options.checkTouchTargets) {
+		expect(
+			report.touchFailures,
+			"Primary mobile controls must meet >= 44x44px touch targets"
+		).toEqual([]);
+	}
+	if (options.checkZIndex) {
+		expect(
+			report.zIndexViolations,
+			"Mobile chrome z-index hierarchy must stay strictly ordered"
+		).toEqual([]);
+	}
+	return report;
+}
+
 module.exports = {
 	SLIPSTREAM_LAYOUT,
 	STANDARD_LAYOUT,
 	LIGHT_PALETTE,
 	DARK_PALETTE,
 	DEFAULT_CHROME_SELECTORS,
+	DEFAULT_MOBILE_OVERLAY_SELECTORS,
 	waitForTwoFrames,
 	waitForSlipstreamReady,
 	setLayout,
@@ -315,4 +511,6 @@ module.exports = {
 	closeTiddler,
 	getActiveTiddler,
 	auditNotdefGlyphs,
+	collectMobileLayoutReport,
+	assertMobileLayoutInvariants,
 };

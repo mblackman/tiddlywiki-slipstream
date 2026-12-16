@@ -6,8 +6,10 @@ const {
 	LIGHT_PALETTE,
 	DARK_PALETTE,
 	waitForSlipstreamReady,
+	waitForTwoFrames,
 	setPalette,
 	openTiddler,
+	assertMobileLayoutInvariants,
 } = require("./helpers/wiki");
 
 const FROZEN_TIME = new Date("2026-10-20T12:00:00Z");
@@ -138,4 +140,48 @@ test.describe("Slipstream Visual Matrix (Light & Dark, Frozen Clock)", () => {
 
 		await assertVisualBaseline(page, testInfo, "desktop-1440-wide-light.png");
 	});
+
+	for (const [paletteLabel, paletteTitle, isDark] of [
+		["light", LIGHT_PALETTE, false],
+		["dark", DARK_PALETTE, true],
+	]) {
+		test(`Mobile 390px interactive states (${paletteLabel}): edit mode bottom bar, open tags dropdown, and search sheet`, async ({ page }, testInfo) => {
+			test.skip(testInfo.project.name !== "mobile-chromium", "Mobile-only visual matrix");
+			await setPalette(page, paletteTitle);
+
+			// 1. Edit mode with bottom bar visible
+			await page.locator(".mn-mobile-bottombar button", { hasText: "Edit" }).click();
+			await waitForTwoFrames(page);
+			await assertMobileLayoutInvariants(page, expect, {
+				hitTestSelectors: [".mn-mobile-bottombar"],
+			});
+			const editMetrics = await readSurfaceMetrics(page);
+			if (isDark) {
+				expect(editMetrics.frameLum).toBeLessThan(0.15);
+			} else {
+				expect(editMetrics.frameLum).toBeGreaterThan(0.7);
+			}
+			await assertVisualBaseline(page, testInfo, `mobile-390-edit-${paletteLabel}.png`);
+
+			// 2. Open tags dropdown in Edit mode
+			await page.locator(".tc-edit-tags button.tc-btn-dropdown").first().click();
+			await waitForTwoFrames(page);
+			await assertMobileLayoutInvariants(page, expect, {
+				hitTestSelectors: [".tc-block-dropdown.tc-block-tags-dropdown", ".mn-mobile-bottombar"],
+			});
+			await assertVisualBaseline(page, testInfo, `mobile-390-tags-dropdown-${paletteLabel}.png`);
+
+			// Cancel draft cleanly
+			await page.locator(".mn-mobile-bottombar button", { hasText: "Cancel" }).click();
+			await waitForTwoFrames(page);
+
+			// 3. Open Search bottom sheet
+			await page.locator(".mn-mobile-bottombar button", { hasText: "Search" }).click();
+			await waitForTwoFrames(page);
+			await assertMobileLayoutInvariants(page, expect, {
+				hitTestSelectors: ["#mn-mobile-search-sheet"],
+			});
+			await assertVisualBaseline(page, testInfo, `mobile-390-search-sheet-${paletteLabel}.png`);
+		});
+	}
 });

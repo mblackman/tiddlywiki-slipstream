@@ -37,6 +37,8 @@ var lastSelection = {
 	scrollTop: 0
 };
 var undoStacks = typeof WeakMap === "function" ? new WeakMap() : null;
+var boundIframeDocs = typeof WeakSet === "function" ? new WeakSet() : null;
+var popupClampRafId = null;
 
 function isSlipstreamLayout(wiki) {
 	var w = wiki || (typeof $tw !== "undefined" ? $tw.wiki : null);
@@ -95,17 +97,55 @@ function isTextInputElement(el) {
 	return false;
 }
 
-function isDraftEditorElement(el) {
-	if(!el || !el.tagName || el.tagName.toUpperCase() !== "TEXTAREA") {
+function getIframeTextarea(el) {
+	if(!el || !el.tagName || el.tagName.toUpperCase() !== "IFRAME") {
+		return null;
+	}
+	try {
+		var idoc = el.contentDocument || (el.contentWindow && el.contentWindow.document);
+		return idoc ? idoc.querySelector("textarea") : null;
+	} catch(e) {
+		return null;
+	}
+}
+
+function getHostElement(el) {
+	if(!el) {
+		return null;
+	}
+	if(el.ownerDocument && el.ownerDocument.defaultView && el.ownerDocument.defaultView.frameElement) {
+		return el.ownerDocument.defaultView.frameElement;
+	}
+	return el;
+}
+
+function isInsideEditFrame(el) {
+	var host = getHostElement(el);
+	if(!host || typeof host.closest !== "function") {
 		return false;
 	}
-	if(el.classList && el.classList.contains("tc-edit-texteditor")) {
-		return true;
+	return Boolean(host.closest(".tc-tiddler-edit-frame"));
+}
+
+function isDraftEditorElement(el) {
+	if(!el || !el.tagName) {
+		return false;
 	}
-	if(typeof el.closest === "function" && el.closest(".tc-tiddler-edit-frame")) {
-		return true;
+	var tag = el.tagName.toUpperCase();
+	if(tag === "IFRAME") {
+		if(typeof el.closest === "function" && el.closest(".tc-tiddler-edit-frame")) {
+			return Boolean((el.classList && el.classList.contains("tc-edit-texteditor")) || getIframeTextarea(el));
+		}
+		return false;
 	}
-	return false;
+	if(tag !== "TEXTAREA") {
+		return false;
+	}
+	var host = getHostElement(el);
+	if(host && typeof host.closest === "function") {
+		return Boolean(host.closest(".tc-tiddler-edit-frame"));
+	}
+	return Boolean(el.classList && el.classList.contains("tc-edit-texteditor"));
 }
 
 function toggleClassSafe(el, className, enabled) {
@@ -167,12 +207,14 @@ function updateViewportMetrics(appShell, win, doc, wiki) {
 	}
 
 	var activeEl = d.activeElement || null;
-	var isTextInput = isTextInputElement(activeEl);
 	var isDraftEditor = isDraftEditorElement(activeEl);
+	var isTextInput = isTextInputElement(activeEl) || isDraftEditor;
+	var inEditFrame = isInsideEditFrame(activeEl);
 
 	// Mode 1: iOS Safari / Chrome resizes-visual (layout viewport stays tall, visualViewport shrinks)
+	// Require an editable element to be focused so pinch-zoom or layout reflows do not false-trigger kbOpen.
 	var visualKbHeight = Math.max(0, Math.round(layoutH - vvHeight - vvOffsetTop));
-	var isVisualShrink = visualKbHeight >= KB_HEIGHT_THRESHOLD;
+	var isVisualShrink = isTextInput && visualKbHeight >= KB_HEIGHT_THRESHOLD;
 
 	// Mode 2: Android Chrome / WebView resizes-content (layout viewport shrinks with keyboard)
 	var contentShrink = Math.max(0, Math.round(baselineHeight - vvHeight));
@@ -184,8 +226,14 @@ function updateViewportMetrics(appShell, win, doc, wiki) {
 	);
 
 	var virtualKbOpen = isVisualShrink || isContentShrink;
-	var kbOpen = virtualKbOpen || isTextInput;
-	var kbEditing = isDraftEditor && kbOpen && isEditorBarEnabled(wiki);
+	var hasEditorBar = (typeof shell.querySelector === "function")
+		? Boolean(shell.querySelector(".mn-mobile-editor-bar"))
+		: true;
+	var kbEditing = isDraftEditor && isEditorBarEnabled(wiki) && hasEditorBar;
+	// Only hide .mn-mobile-bottombar (.mn-kb-open) when MobileEditorBar is actively replacing it,
+	// or when a virtual keyboard is open for a non-edit-frame input (e.g., Search sheet).
+	// Never leave edit mode (or view-mode textareas) with both MobileBar and MobileEditorBar hidden.
+	var kbOpen = kbEditing || (virtualKbOpen && isTextInput && !inEditFrame);
 
 	var vvhPx = Math.max(0, Math.round(vvHeight));
 	// In resizes-visual mode, offset bottom-anchored sheets by keyboard height.
@@ -218,11 +266,15 @@ function snapshotSelection(el) {
 	if(!isDraftEditorElement(el)) {
 		return;
 	}
+	var target = el.tagName && el.tagName.toUpperCase() === "IFRAME" ? getIframeTextarea(el) : el;
+	if(!target) {
+		return;
+	}
 	lastSelection = {
-		el: el,
-		start: typeof el.selectionStart === "number" ? el.selectionStart : 0,
-		end: typeof el.selectionEnd === "number" ? el.selectionEnd : 0,
-		scrollTop: typeof el.scrollTop === "number" ? el.scrollTop : 0
+		el: target,
+		start: typeof target.selectionStart === "number" ? target.selectionStart : 0,
+		end: typeof target.selectionEnd === "number" ? target.selectionEnd : 0,
+		scrollTop: typeof target.scrollTop === "number" ? target.scrollTop : 0
 	};
 }
 
@@ -429,10 +481,13 @@ function dispatchInputSync(el) {
 		return;
 	}
 	var ev;
-	if(typeof Event === "function") {
-		ev = new Event("input", { bubbles: true, cancelable: false });
-	} else if(typeof document !== "undefined" && typeof document.createEvent === "function") {
-		ev = document.createEvent("Event");
+	var EventCtor = (el.ownerDocument && el.ownerDocument.defaultView && typeof el.ownerDocument.defaultView.Event === "function")
+		? el.ownerDocument.defaultView.Event
+		: (typeof Event === "function" ? Event : null);
+	if(EventCtor) {
+		ev = new EventCtor("input", { bubbles: true, cancelable: false });
+	} else if(el.ownerDocument && typeof el.ownerDocument.createEvent === "function") {
+		ev = el.ownerDocument.createEvent("Event");
 		ev.initEvent("input", true, false);
 	}
 	if(ev) {
@@ -457,12 +512,19 @@ function resolveTargetTextarea(doc) {
 		return null;
 	}
 	if(isDraftEditorElement(d.activeElement)) {
-		return d.activeElement;
+		return d.activeElement.tagName.toUpperCase() === "IFRAME"
+			? getIframeTextarea(d.activeElement)
+			: d.activeElement;
 	}
 	if(lastSelection.el && lastSelection.el.isConnected) {
 		return lastSelection.el;
 	}
-	return d.querySelector(".mn-story-container .tc-tiddler-edit-frame textarea.tc-edit-texteditor");
+	var direct = d.querySelector(".mn-story-container .tc-tiddler-edit-frame textarea.tc-edit-texteditor");
+	if(direct) {
+		return direct;
+	}
+	var iframe = d.querySelector(".mn-story-container .tc-tiddler-edit-frame iframe.tc-edit-texteditor");
+	return iframe ? getIframeTextarea(iframe) : null;
 }
 
 function applyOperationToTextarea(el, action, doc) {
@@ -478,6 +540,17 @@ function applyOperationToTextarea(el, action, doc) {
 		if(d && d.activeElement && d.activeElement !== el && typeof d.activeElement.blur === "function") {
 			d.activeElement.blur();
 		}
+		if(d && d.body && typeof d.body.focus === "function" && d.activeElement && d.activeElement.tagName === "IFRAME") {
+			var prevTabIndex = d.body.getAttribute("tabindex");
+			d.body.setAttribute("tabindex", "-1");
+			focusWithoutScroll(d.body);
+			d.body.blur();
+			if(prevTabIndex === null) {
+				d.body.removeAttribute("tabindex");
+			} else {
+				d.body.setAttribute("tabindex", prevTabIndex);
+			}
+		}
 		updateViewportMetrics(null, null, d);
 		return true;
 	}
@@ -486,9 +559,10 @@ function applyOperationToTextarea(el, action, doc) {
 		focusWithoutScroll(el);
 		var beforeVal = el.value;
 		var nativeSucceeded = false;
-		if(d && typeof d.execCommand === "function") {
+		var targetDoc = (el && el.ownerDocument) || d;
+		if(targetDoc && typeof targetDoc.execCommand === "function") {
 			try {
-				d.execCommand("undo");
+				targetDoc.execCommand("undo");
 				if(el.value !== beforeVal) {
 					nativeSucceeded = true;
 				}
@@ -517,7 +591,9 @@ function applyOperationToTextarea(el, action, doc) {
 		return false;
 	}
 
-	var useSnapshot = (lastSelection.el === el && (!d || d.activeElement !== el));
+	var elDoc = (el && el.ownerDocument) || d;
+	var isElFocused = Boolean(elDoc && elDoc.activeElement === el);
+	var useSnapshot = (lastSelection.el === el && !isElFocused);
 	var start = useSnapshot ? lastSelection.start : (typeof el.selectionStart === "number" ? el.selectionStart : 0);
 	var end = useSnapshot ? lastSelection.end : (typeof el.selectionEnd === "number" ? el.selectionEnd : start);
 	var savedScrollTop = useSnapshot ? lastSelection.scrollTop : (typeof el.scrollTop === "number" ? el.scrollTop : 0);
@@ -552,7 +628,13 @@ function triggerDraftSave(el, doc) {
 	if(!d) {
 		return false;
 	}
-	var frame = (el && typeof el.closest === "function") ? el.closest(".tc-tiddler-edit-frame") : d.querySelector(".mn-story-container .tc-tiddler-edit-frame");
+	var hostEl = getHostElement(el);
+	var frame = (hostEl && typeof hostEl.closest === "function")
+		? hostEl.closest(".tc-tiddler-edit-frame")
+		: null;
+	if(!frame) {
+		frame = d.querySelector(".mn-story-container .tc-tiddler-edit-frame");
+	}
 	if(frame) {
 		var saveBtn = frame.querySelector(".tc-tiddler-controls button[aria-label='ok'], .tc-tiddler-controls button.tc-btn-\\%24\\%3A\\%2Fcore\\%2Fui\\%2FButtons\\%2Fsave");
 		if(saveBtn && typeof saveBtn.click === "function") {
@@ -667,6 +749,148 @@ function handleSelectionTrack() {
 	}
 }
 
+function attachIframeListeners(doc) {
+	var d = doc || (typeof document !== "undefined" ? document : null);
+	if(!d || typeof d.querySelectorAll !== "function") {
+		return;
+	}
+	var iframes = d.querySelectorAll(".mn-story-container .tc-tiddler-edit-frame iframe.tc-edit-texteditor");
+	for(var i = 0; i < iframes.length; i++) {
+		var iframe = iframes[i];
+		try {
+			var idoc = iframe.contentDocument || (iframe.contentWindow && iframe.contentWindow.document);
+			if(idoc && (!boundIframeDocs || !boundIframeDocs.has(idoc))) {
+				if(boundIframeDocs) {
+					boundIframeDocs.add(idoc);
+				}
+				idoc.addEventListener("focusin", handleFocusIn, true);
+				idoc.addEventListener("focusout", handleFocusOut, true);
+				idoc.addEventListener("selectionchange", handleSelectionTrack, false);
+				idoc.addEventListener("keyup", handleSelectionTrack, true);
+			}
+		} catch(e) {
+			// Ignore cross-origin iframes if any
+		}
+		if(!iframe.dataset || iframe.dataset.mnKbBound !== "yes") {
+			if(iframe.dataset) {
+				iframe.dataset.mnKbBound = "yes";
+			}
+			iframe.addEventListener("load", function() {
+				attachIframeListeners(d);
+				scheduleViewportUpdate();
+			});
+		}
+	}
+}
+
+function clampMobilePopups(doc, win, wiki) {
+	var d = doc || (typeof document !== "undefined" ? document : null);
+	var wn = win || (typeof window !== "undefined" ? window : null);
+	if(!d || !wn) {
+		return;
+	}
+	var shell = d.querySelector(".mn-app-shell");
+	var mobile = Boolean(shell && isSlipstreamLayout(wiki) && isMobileViewport(shell, wn, wiki));
+	var popups = d.querySelectorAll(".mn-app-shell .tc-drop-down, .mn-app-shell .tc-block-dropdown");
+	var docW = d.documentElement ? d.documentElement.clientWidth : 0;
+	var winW = wn.innerWidth || 0;
+	var vw = (docW > 0 && winW > 0) ? Math.min(docW, winW) : (docW || winW);
+	var vh = wn.innerHeight || (d.documentElement ? d.documentElement.clientHeight : 0);
+	var margin = 12;
+
+	// Compute safe vertical bounds clear of fixed mobile chrome (topbar / pill strip / bottom bar)
+	var topSafeEdge = margin;
+	var topbar = d.querySelector(".mn-app-shell .mn-topbar");
+	if(topbar) {
+		var tbRect = topbar.getBoundingClientRect();
+		if(tbRect.height > 0 && tbRect.bottom > topSafeEdge) {
+			topSafeEdge = Math.round(tbRect.bottom) + 6;
+		}
+	}
+	var pillStrip = d.querySelector(".mn-app-shell .mn-mobile-pill-strip");
+	if(pillStrip) {
+		var psRect = pillStrip.getBoundingClientRect();
+		if(psRect.height > 0 && psRect.bottom > topSafeEdge) {
+			topSafeEdge = Math.round(psRect.bottom) + 6;
+		}
+	}
+	var bottomSafeEdge = vh > 0 ? vh - margin : 0;
+	var bottomBar = d.querySelector(".mn-app-shell .mn-mobile-bottombar");
+	if(bottomBar && wn.getComputedStyle) {
+		var bbStyle = wn.getComputedStyle(bottomBar);
+		if(bbStyle.display !== "none" && parseFloat(bbStyle.opacity || "1") > 0.05) {
+			var bbRect = bottomBar.getBoundingClientRect();
+			if(bbRect.height > 0 && bbRect.top > topSafeEdge && bbRect.top < bottomSafeEdge) {
+				bottomSafeEdge = Math.round(bbRect.top) - 8;
+			}
+		}
+	}
+
+	for(var i = 0; i < popups.length; i++) {
+		var el = popups[i];
+		if(!mobile || el.hidden || el.getAttribute("hidden") === "true") {
+			if(el.dataset && el.dataset.mnPopupClamped === "yes") {
+				el.style.removeProperty("transform");
+				delete el.dataset.mnPopupClamped;
+			}
+			continue;
+		}
+		var st = wn.getComputedStyle ? wn.getComputedStyle(el) : null;
+		if(st && (st.display === "none" || st.visibility === "hidden")) {
+			continue;
+		}
+		// Reset previous shift before measuring natural position
+		if(el.dataset && el.dataset.mnPopupClamped === "yes") {
+			el.style.removeProperty("transform");
+			delete el.dataset.mnPopupClamped;
+		}
+		var rect = el.getBoundingClientRect();
+		if(rect.width <= 0 || rect.height <= 0 || vw <= 0) {
+			continue;
+		}
+		var shiftX = 0;
+		if(rect.right > vw - margin) {
+			shiftX = Math.round((vw - margin) - rect.right);
+		}
+		if(rect.left + shiftX < margin) {
+			shiftX = Math.round(margin - rect.left);
+		}
+		var shiftY = 0;
+		var inSheet = Boolean(typeof el.closest === "function" && el.closest(".mn-bottom-sheet"));
+		var maxBottom = inSheet ? (vh - margin) : bottomSafeEdge;
+		if(vh > 0 && maxBottom > topSafeEdge && rect.bottom > maxBottom && rect.top < vh && (maxBottom - rect.top) < 120) {
+			var neededUp = maxBottom - rect.bottom;
+			var maxAllowedUp = topSafeEdge - rect.top;
+			shiftY = Math.round(Math.max(neededUp, maxAllowedUp));
+			if(shiftY > 0) {
+				shiftY = 0;
+			}
+		}
+		if(shiftX !== 0 || shiftY !== 0) {
+			el.style.transform = "translate3d(" + shiftX + "px, " + shiftY + "px, 0)";
+			if(el.dataset) {
+				el.dataset.mnPopupClamped = "yes";
+			}
+		}
+	}
+}
+
+function schedulePopupClamp() {
+	if(typeof window === "undefined") {
+		return;
+	}
+	if(popupClampRafId !== null) {
+		return;
+	}
+	var schedule = typeof window.requestAnimationFrame === "function"
+		? window.requestAnimationFrame
+		: function(fn) { return setTimeout(fn, 16); };
+	popupClampRafId = schedule(function() {
+		popupClampRafId = null;
+		clampMobilePopups();
+	});
+}
+
 function attachListeners() {
 	if(listenersAttached || typeof document === "undefined" || typeof window === "undefined") {
 		return;
@@ -676,15 +900,20 @@ function attachListeners() {
 	document.addEventListener("mousedown", handleToolbarMouseDown, true);
 	document.addEventListener("pointerdown", handleToolbarPointerDown, true);
 	document.addEventListener("click", handleToolbarClick, false);
+	document.addEventListener("click", schedulePopupClamp, false);
 	document.addEventListener("focusin", handleFocusIn, true);
 	document.addEventListener("focusout", handleFocusOut, true);
 	document.addEventListener("selectionchange", handleSelectionTrack, false);
 	document.addEventListener("keyup", handleSelectionTrack, true);
 
-	window.addEventListener("resize", scheduleViewportUpdate, { passive: true });
+	window.addEventListener("resize", function() {
+		scheduleViewportUpdate();
+		schedulePopupClamp();
+	}, { passive: true });
 	window.addEventListener("orientationchange", function() {
 		resetBaseline();
 		scheduleViewportUpdate();
+		schedulePopupClamp();
 	}, { passive: true });
 
 	if(window.visualViewport) {
@@ -703,6 +932,7 @@ exports.resetBaseline = resetBaseline;
 exports.applyEditOperation = applyEditOperation;
 exports.applyOperationToTextarea = applyOperationToTextarea;
 exports.triggerDraftSave = triggerDraftSave;
+exports.clampMobilePopups = clampMobilePopups;
 
 exports.startup = function() {
 	if(!$tw.browser || typeof document === "undefined" || typeof window === "undefined") {
@@ -710,6 +940,7 @@ exports.startup = function() {
 	}
 
 	attachListeners();
+	attachIframeListeners();
 
 	$tw.wiki.addEventListener("change", function(changes) {
 		if(
@@ -719,11 +950,20 @@ exports.startup = function() {
 			changes["$:/StoryList"] ||
 			changes["$:/HistoryList"]
 		) {
+			attachIframeListeners();
 			scheduleViewportUpdate();
+		}
+		// Clamp any newly revealed popup/dropdown on mobile (e.g., $:/state/popup/* changes)
+		for(var title in changes) {
+			if(Object.prototype.hasOwnProperty.call(changes, title) && title.indexOf("$:/state/popup/") === 0) {
+				schedulePopupClamp();
+				break;
+			}
 		}
 	});
 
 	scheduleViewportUpdate();
+	schedulePopupClamp();
 };
 
 })();

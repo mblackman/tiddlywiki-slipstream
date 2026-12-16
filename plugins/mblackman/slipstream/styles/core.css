@@ -2100,6 +2100,7 @@ body:has(.mn-app-shell).tc-body {
 
 /* Modern Tag Picker & Field Adder in Edit Mode */
 .mn-story-container .tc-tiddler-edit-frame .tc-edit-tags {
+	position: relative;
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
@@ -2117,13 +2118,32 @@ body:has(.mn-app-shell).tc-body {
 }
 
 .mn-story-container .tc-tiddler-edit-frame .tc-edit-add-tag {
-	display: inline-flex;
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 0.25rem;
+	flex: 1 1 200px;
+	min-width: 0;
+	position: relative;
+}
+
+.mn-story-container .tc-tiddler-edit-frame .tc-edit-add-tag-ui {
+	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: 0.35rem;
-	flex: 1 1 200px;
+	min-width: 0;
+}
+
+.mn-story-container .tc-tiddler-edit-frame .tc-add-tag-name {
+	flex: 1 1 140px;
+	min-width: 0;
 }
 
 .mn-story-container .tc-tiddler-edit-frame .tc-add-tag-name input.tc-edit-texteditor {
+	width: 100%;
+	min-width: 0;
+	box-sizing: border-box;
 	background: var(--mn-bg-surface);
 	padding: 0.32rem 0.65rem;
 	font-size: 0.84rem;
@@ -2157,6 +2177,30 @@ body:has(.mn-app-shell).tc-body {
 	margin-top: 0.85rem;
 	font-size: 0.84rem;
 	color: var(--mn-text-muted);
+	max-width: 100%;
+	min-width: 0;
+	box-sizing: border-box;
+}
+
+.mn-story-container .tc-tiddler-edit-frame .tc-type-selector-dropdown-wrapper,
+.mn-story-container .tc-tiddler-edit-frame .tc-type-selector {
+	max-width: 100%;
+	min-width: 0;
+	box-sizing: border-box;
+}
+
+.mn-story-container .tc-tiddler-edit-frame .tc-type-selector {
+	display: flex;
+	flex-wrap: nowrap;
+	align-items: center;
+	gap: 0.35rem;
+	width: 100%;
+}
+
+.mn-story-container .tc-tiddler-edit-frame .tc-type-selector input.tc-edit-texteditor {
+	flex: 1 1 0;
+	min-width: 0;
+	width: 100%;
 }
 
 .mn-story-container .tc-tiddler-edit-frame .tc-edit-field-add {
@@ -4631,6 +4675,47 @@ body:has(.mn-app-shell .mn-backdrop) {
 		align-items: center !important;
 		justify-content: center !important;
 	}
+
+	/* Mobile Popup & Block Dropdown Viewport Clamping */
+	.mn-app-shell .tc-tiddler-edit-frame .tc-edit-add-tag {
+		flex: 1 1 100%;
+		width: 100%;
+	}
+
+	.mn-app-shell .tc-block-dropdown:not([hidden]) {
+		left: 0 !important;
+		right: auto !important;
+		min-width: min(220px, calc(100vw - 2.5rem));
+		max-width: calc(100vw - 2rem);
+		width: 100%;
+		box-sizing: border-box;
+		white-space: normal;
+	}
+
+	.mn-app-shell .tc-block-dropdown:not([hidden]) button,
+	.mn-app-shell .tc-block-dropdown:not([hidden]) a {
+		white-space: normal;
+		overflow-wrap: anywhere;
+		min-height: 40px !important;
+	}
+
+	.mn-app-shell .tc-drop-down:not([hidden]) {
+		min-width: min(200px, calc(100vw - 1.5rem));
+		max-width: calc(100vw - 1.5rem);
+		box-sizing: border-box;
+		white-space: normal;
+	}
+
+	.mn-app-shell .tc-drop-down:not([hidden]) button,
+	.mn-app-shell .tc-drop-down:not([hidden]) a {
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+
+	.mn-app-shell .tc-block-dropdown:not([hidden]) .tc-btn-text,
+	.mn-app-shell .tc-drop-down:not([hidden]) .tc-btn-text {
+		white-space: normal !important;
+	}
 }
 
 /* Tablet Reading Measure & Adaptive Gutters (640px - 1023px) */
@@ -5610,6 +5695,7 @@ body:has(.mn-app-shell .mn-backdrop) {
 	background: var(--mn-bg-surface);
 }
 
+.mn-app-shell .mn-mobile-search-input-bar > .tc-keyboard,
 .mn-app-shell .mn-mobile-search-input-bar .mn-search-input-label {
 	flex: 1 1 auto;
 	min-width: 0;
@@ -5621,11 +5707,18 @@ body:has(.mn-app-shell .mn-backdrop) {
 	font-size: max(1rem, var(--suite-text-base, 1rem));
 }
 
-.mn-app-shell .mn-mobile-search-clear-btn,
-.mn-app-shell .mn-bottom-sheet-search .mn-search-scope-pill,
-.mn-app-shell .mn-bottom-sheet-search .mn-search-close-btn {
+.mn-app-shell .mn-mobile-search-clear-btn {
 	min-width: 44px;
 	min-height: 44px;
+}
+
+.mn-app-shell .mn-bottom-sheet-search .mn-search-scope-pill {
+	min-height: 36px;
+	padding: 0.35rem 0.75rem;
+}
+
+.mn-app-shell .mn-bottom-sheet-search .mn-search-scope-bar .mn-search-close-btn {
+	display: none;
 }
 
 .mn-app-shell .mn-mobile-bar-slot-item {

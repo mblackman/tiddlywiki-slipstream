@@ -297,7 +297,7 @@ type: text/vnd.tiddlywiki
 						aria-controls="mn-search-results-listbox"
 						aria-label="Global search"
 					>
-						<$keyboard key="((input-up)) ((input-down)) ((input-accept)) ((input-accept-variant)) ((input-cancel)) ((advanced-search-sidebar)) up down enter shift+enter escape ctrl+shift+a cmd+shift+a" actions=<<search-key-actions>>>
+						<$keyboard key="((input-up)) ((input-down)) ((input-accept)) ((input-accept-variant)) ((input-cancel)) ((advanced-search-sidebar)) up down enter shift+enter escape ctrl+shift+a cmd+shift+a" actions=<<search-key-actions>> class="mn-keyboard-contents">
 							<label class="mn-search-input-label">
 								<span class="mn-sr-only">Global search</span>
 								<$edit-text
