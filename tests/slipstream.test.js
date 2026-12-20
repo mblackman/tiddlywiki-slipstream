@@ -2686,9 +2686,9 @@ describe("Slipstream Plugin ($:/plugins/mblackman/slipstream)", () => {
     const welcome = fs.readFileSync(path.join(ROOT_DIR, "demo/tiddlers/Welcome to Slipstream.tid"), "utf8");
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, "package.json"), "utf8"));
     const pluginInfo = JSON.parse(fs.readFileSync(path.join(PLUGIN_DIR, "plugin.info"), "utf8"));
-    expect(pkg.version).toBe("1.1.1");
-    expect(pluginInfo.version).toBe("1.1.1");
-    expect(welcome).toMatch(/^version:\s*1\.1\.1$/m);
+    expect(pkg.version).toBe("1.1.2");
+    expect(pluginInfo.version).toBe("1.1.2");
+    expect(welcome).toMatch(/^version:\s*1\.1\.2$/m);
     expect(css).toMatch(/\.tc-file-input-wrapper\s*\{[^}]*flex:\s*0 0 auto !important/s);
     expect(css).toMatch(/\.mn-app-shell \.mn-sidebar-tabs-section \.tc-sidebar-tabs-more button\[aria-label="tag manager"\]/);
   });
@@ -3284,6 +3284,78 @@ describe("Slipstream Plugin ($:/plugins/mblackman/slipstream)", () => {
     $tw.wiki.deleteTiddler("$:/state/slipstream/active-pane");
     $tw.wiki.deleteTiddler("$:/state/slipstream/right-panel");
     $tw.wiki.deleteTiddler("$:/temp/slipstream/split-auto-collapsed-right");
+  });
+
+  test("syncs framed editor iframe height when user resizes textarea and preserves height across fixHeight", () => {
+    const coreCss = fs.readFileSync(path.join(PLUGIN_DIR, "styles/core.css"), "utf8");
+    expect(coreCss).toMatch(/\.mn-app-shell\s+\.tc-tiddler-edit-frame\s+textarea\.tc-edit-texteditor\s*\{[^}]*resize:\s*vertical;/);
+    expect(coreCss).toMatch(/\.mn-app-shell\s+\.tc-tiddler-edit-frame\s+iframe\.tc-edit-texteditor\s*\{[^}]*display:\s*block;/);
+
+    const resizerModule = require(path.join(PLUGIN_DIR, "startup/resizer.js"));
+    let resizeCallback = null;
+    class MockResizeObserver {
+      constructor(cb) {
+        resizeCallback = cb;
+      }
+      observe() {}
+      disconnect() {}
+    }
+
+    let origCalls = 0;
+    function MockFramedEngine(inSlipstream) {
+      this.widget = { editTag: "textarea" };
+      this.domNode = { style: {}, offsetHeight: 200 };
+      this.iframeDoc = { body: { style: {} } };
+      this.iframeNode = {
+        style: {},
+        contentWindow: { ResizeObserver: MockResizeObserver },
+        closest: (sel) => (inSlipstream && sel === ".mn-app-shell .tc-tiddler-edit-frame" ? {} : null),
+      };
+    }
+    MockFramedEngine.prototype.copyStyles = function () {
+      this.domNode.style.height = "100px";
+    };
+    MockFramedEngine.prototype.fixHeight = function () {
+      origCalls += 1;
+      this.domNode.style.height = "200px";
+      this.iframeNode.style.height = "200px";
+      this.domNode.offsetHeight = 200;
+    };
+
+    expect(resizerModule.patchEditorEngine(MockFramedEngine, true)).toBe(true);
+    // Double-patch guard
+    expect(resizerModule.patchEditorEngine(MockFramedEngine, true)).toBe(false);
+
+    // 1. Inside Slipstream edit frame: initial fixHeight delegates to original and attaches observer
+    const engine = new MockFramedEngine(true);
+    engine.fixHeight();
+    expect(origCalls).toBe(1);
+    expect(engine.iframeNode.style.height).toBe("200px");
+    expect(engine.iframeDoc.body.style.overflow).toBe("hidden");
+    expect(typeof resizeCallback).toBe("function");
+
+    // 2. Echo callback with same height does not lock _mnUserHeight
+    resizeCallback();
+    expect(engine._mnUserHeight).toBeUndefined();
+
+    // 3. User drags textarea taller -> iframe height syncs immediately
+    engine.domNode.offsetHeight = 360;
+    resizeCallback();
+    expect(engine._mnUserHeight).toBe(360);
+    expect(engine.iframeNode.style.height).toBe("360px");
+    expect(engine.domNode.style.overflowY).toBe("auto");
+
+    // 4. Subsequent fixHeight() (on click/typing) preserves user height instead of snapping back
+    engine.fixHeight();
+    expect(origCalls).toBe(1);
+    expect(engine.domNode.style.height).toBe("360px");
+    expect(engine.iframeNode.style.height).toBe("360px");
+
+    // 5. Outside Slipstream layout (zero bleed): always delegates untouched to original fixHeight
+    const externalEngine = new MockFramedEngine(false);
+    externalEngine.fixHeight();
+    expect(origCalls).toBe(2);
+    expect(externalEngine._mnResizeObserver).toBeUndefined();
   });
 });
 

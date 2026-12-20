@@ -482,6 +482,108 @@ function initResizer() {
 	}, 0);
 }
 
+function isInsideSlipstreamEditFrame(node) {
+	if(!node || typeof node.closest !== "function") {
+		return false;
+	}
+	return Boolean(node.closest(".mn-app-shell .tc-tiddler-edit-frame"));
+}
+
+function attachEditorResizeObserver(engine) {
+	if(!engine || !engine.domNode || engine._mnResizeObserver) {
+		return;
+	}
+	var ObserverCtor = (engine.iframeNode && engine.iframeNode.contentWindow && engine.iframeNode.contentWindow.ResizeObserver)
+		|| (typeof ResizeObserver !== "undefined" ? ResizeObserver : null);
+	if(!ObserverCtor) {
+		return;
+	}
+	var hostNode = engine.iframeNode || engine.domNode;
+	var observer = new ObserverCtor(function() {
+		if(!engine.domNode || !isInsideSlipstreamEditFrame(hostNode)) {
+			return;
+		}
+		var observedHeight = Math.round(engine.domNode.offsetHeight || 0);
+		if(observedHeight <= 0) {
+			return;
+		}
+		if(typeof engine._mnLastProgrammaticHeight === "number" && Math.abs(observedHeight - engine._mnLastProgrammaticHeight) <= 1) {
+			return;
+		}
+		var clampedHeight = Math.max(40, observedHeight);
+		engine._mnUserHeight = clampedHeight;
+		engine._mnLastProgrammaticHeight = clampedHeight;
+		if(engine.iframeNode) {
+			engine.iframeNode.style.height = clampedHeight + "px";
+		}
+		engine.domNode.style.overflowY = "auto";
+	});
+	try {
+		observer.observe(engine.domNode);
+		engine._mnResizeObserver = observer;
+	} catch(e) {
+		// Ignore if target cannot be observed in headless/fake DOM
+	}
+}
+
+function patchEditorEngine(EngineCtor, isFramed) {
+	if(!EngineCtor || !EngineCtor.prototype || EngineCtor.prototype._mnEditorResizePatched) {
+		return false;
+	}
+	var origFixHeight = EngineCtor.prototype.fixHeight;
+	if(typeof origFixHeight !== "function") {
+		return false;
+	}
+	EngineCtor.prototype._mnEditorResizePatched = true;
+	EngineCtor.prototype.fixHeight = function() {
+		var isTextarea = Boolean(this.widget && this.widget.editTag === "textarea");
+		var hostNode = isFramed ? this.iframeNode : this.domNode;
+		if(!isTextarea || !this.domNode || this.domNode.isTiddlyWikiFakeDom || !isInsideSlipstreamEditFrame(hostNode)) {
+			return origFixHeight.apply(this, arguments);
+		}
+		if(isFramed && this.iframeDoc && this.iframeDoc.body) {
+			this.iframeDoc.body.style.overflow = "hidden";
+		}
+		attachEditorResizeObserver(this);
+		if(typeof this._mnUserHeight === "number" && this._mnUserHeight > 0) {
+			if(isFramed && typeof this.copyStyles === "function") {
+				this.copyStyles();
+			}
+			this.domNode.style.height = this._mnUserHeight + "px";
+			this.domNode.style.overflowY = "auto";
+			if(isFramed && this.iframeNode) {
+				this.iframeNode.style.height = this._mnUserHeight + "px";
+			}
+			this._mnLastProgrammaticHeight = this._mnUserHeight;
+			return;
+		}
+		var result = origFixHeight.apply(this, arguments);
+		var measured = Math.round(
+			this.domNode.offsetHeight
+			|| parseFloat((isFramed && this.iframeNode ? this.iframeNode.style.height : this.domNode.style.height) || "0")
+			|| 0
+		);
+		this._mnLastProgrammaticHeight = measured;
+		return result;
+	};
+	return true;
+}
+
+function installEditorHeightSync() {
+	try {
+		var framedMod = require("$:/core/modules/editor/engines/framed.js");
+		if(framedMod && framedMod.FramedEngine) {
+			patchEditorEngine(framedMod.FramedEngine, true);
+		}
+	} catch(e) {}
+	try {
+		var simpleMod = require("$:/core/modules/editor/engines/simple.js");
+		if(simpleMod && simpleMod.SimpleEngine) {
+			patchEditorEngine(simpleMod.SimpleEngine, false);
+		}
+	} catch(e) {}
+}
+
 exports.clampWidth = clampWidth;
 exports.reclampSidebars = reclampSidebars;
 exports.parseValidWidth = parseValidWidth;
@@ -498,6 +600,8 @@ exports.resetSplitRatio = resetSplitRatio;
 exports.getStorageItem = getStorageItem;
 exports.setStorageItem = setStorageItem;
 exports.removeStorageItem = removeStorageItem;
+exports.patchEditorEngine = patchEditorEngine;
+exports.installEditorHeightSync = installEditorHeightSync;
 
 exports.startup = function() {
 	var wiki = typeof $tw !== "undefined" && $tw.wiki ? $tw.wiki : null;
@@ -559,6 +663,7 @@ exports.startup = function() {
 
 	if(typeof $tw !== "undefined" && $tw.browser) {
 		initResizer();
+		installEditorHeightSync();
 	}
 };
 

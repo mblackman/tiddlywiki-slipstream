@@ -2,6 +2,11 @@
 
 All notable changes to **Slipstream** (`$:/plugins/mblackman/slipstream`) are documented in this file.
 
+## [1.1.2] - 2026-12-20
+
+### Fixed
+- **Desktop Note Editor Resizing**: Restricted edit-frame body textareas to `resize: vertical` (`display: block` on `iframe.tc-edit-texteditor`) and added a Slipstream-scoped `ResizeObserver` and `fixHeight` preservation hook in `startup/resizer.js` so resizing the text edit area resizes the enclosing editor iframe together and persists across clicks and typing without bleeding into other layouts.
+
 ## [1.1.1] - 2026-12-16
 
 ### Fixed

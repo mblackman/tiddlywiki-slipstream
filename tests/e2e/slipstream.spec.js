@@ -294,6 +294,66 @@ test.describe("Slipstream Desktop 1440px Workspace", () => {
 		await expect(page.locator(".mn-app-shell")).not.toHaveClass(/mn-split-active/);
 		await expect(page.locator(".mn-app-shell")).toHaveClass(/mn-right-open/);
 	});
+
+	test("desktop text editor resize updates whole edit area and persists across click and typing", async ({ page }) => {
+		// Create a fresh short note so the editor starts compact and its resize handle is in-viewport
+		await page.locator(".mn-topbar-new-btn").click();
+		await waitForTwoFrames(page);
+
+		const iframe = page.locator(".mn-story-container .tc-tiddler-edit-frame iframe.tc-edit-texteditor-body").first();
+		await expect(iframe).toBeVisible();
+		const innerTextarea = page.frameLocator(".mn-story-container .tc-tiddler-edit-frame iframe.tc-edit-texteditor-body").first().locator("textarea");
+		await expect(innerTextarea).toBeVisible();
+
+		// Inner textarea should only allow vertical resizing (never horizontal shrink inside iframe)
+		const resizeValue = await innerTextarea.evaluate((el) => getComputedStyle(el).resize);
+		expect(resizeValue).toBe("vertical");
+
+		// Measure initial bounding boxes of iframe and inner textarea
+		const initialIframeBox = await iframe.boundingBox();
+		const initialTextareaBox = await innerTextarea.boundingBox();
+		expect(initialIframeBox).not.toBeNull();
+		expect(initialTextareaBox).not.toBeNull();
+
+		// Drag the bottom-right resize handle of the textarea downward by +150px
+		const handleX = initialTextareaBox.x + initialTextareaBox.width - 6;
+		const handleY = initialTextareaBox.y + initialTextareaBox.height - 6;
+		await page.mouse.move(handleX, handleY);
+		await page.mouse.down();
+		await page.mouse.move(handleX, handleY + 150, { steps: 15 });
+		await page.mouse.up();
+		await waitForTwoFrames(page);
+
+		const tallerIframeBox = await iframe.boundingBox();
+		const tallerTextareaBox = await innerTextarea.boundingBox();
+		expect(tallerTextareaBox.height).toBeGreaterThan(initialTextareaBox.height + 100);
+		expect(Math.abs(tallerIframeBox.height - tallerTextareaBox.height)).toBeLessThanOrEqual(4);
+		expect(Math.abs(tallerIframeBox.width - tallerTextareaBox.width)).toBeLessThanOrEqual(4);
+
+		// Clicking and typing in the textarea must preserve the user's resized height
+		await innerTextarea.click();
+		await page.keyboard.type("Resized editor test line");
+		await waitForTwoFrames(page);
+
+		const afterTypeIframeBox = await iframe.boundingBox();
+		const afterTypeTextareaBox = await innerTextarea.boundingBox();
+		expect(Math.abs(afterTypeIframeBox.height - tallerIframeBox.height)).toBeLessThanOrEqual(4);
+		expect(Math.abs(afterTypeTextareaBox.height - afterTypeIframeBox.height)).toBeLessThanOrEqual(4);
+
+		// Drag upward by -100px to shrink the editor -> both iframe and textarea shrink together
+		const shrinkX = afterTypeTextareaBox.x + afterTypeTextareaBox.width - 6;
+		const shrinkY = afterTypeTextareaBox.y + afterTypeTextareaBox.height - 6;
+		await page.mouse.move(shrinkX, shrinkY);
+		await page.mouse.down();
+		await page.mouse.move(shrinkX, shrinkY - 100, { steps: 15 });
+		await page.mouse.up();
+		await waitForTwoFrames(page);
+
+		const shorterIframeBox = await iframe.boundingBox();
+		const shorterTextareaBox = await innerTextarea.boundingBox();
+		expect(shorterIframeBox.height).toBeLessThan(afterTypeIframeBox.height - 60);
+		expect(Math.abs(shorterIframeBox.height - shorterTextareaBox.height)).toBeLessThanOrEqual(4);
+	});
 });
 
 test.describe("Slipstream Mobile 390px Workspace", () => {
