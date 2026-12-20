@@ -1284,6 +1284,10 @@ body:has(.mn-app-shell).tc-body {
 	padding: 1.15rem 1.25rem;
 }
 
+.mn-app-shell.mn-desktop-document-mode .mn-story-container .tc-tiddler-edit-frame .tc-editor-codemirror6 {
+	border-radius: var(--mn-radius-md);
+}
+
 /* Sticky Editor Formatting Toolbar (.tc-editor-toolbar) in Desktop Focused Document Mode */
 .mn-app-shell.mn-desktop-document-mode .mn-story-container .tc-tiddler-edit-frame .tc-editor-toolbar {
 	position: sticky;
@@ -2054,6 +2058,166 @@ body:has(.mn-app-shell).tc-body {
 
 .mn-app-shell .tc-tiddler-edit-frame iframe.tc-edit-texteditor {
 	display: block;
+}
+
+/* CodeMirror 6 ($:/plugins/BurningTreeC/tiddlywiki-codemirror) Compatibility
+   Bridges default CM6 --wt-* tokens to Slipstream palette variables while
+   leaving explicit third-party CM6 theme sub-plugins (Nord, Tokyo Night, etc.) intact. */
+.mn-app-shell .tc-editor-codemirror6[data-cm6-theme="vanilla"],
+.mn-app-shell .tc-editor-codemirror6[data-cm6-theme="vanilla-dark"],
+.mn-app-shell .tc-editor-codemirror6:not([data-cm6-theme]) {
+	--wt-bg: var(--mn-bg-subtle);
+	--wt-bg-subtle: var(--mn-bg-card);
+	--wt-fg: var(--suite-fg-primary, var(--mn-text-main));
+	--wt-fg-muted: var(--suite-fg-secondary, var(--mn-fg-secondary));
+	--wt-fg-faint: var(--suite-fg-muted, var(--mn-fg-muted));
+	--wt-border: var(--suite-border-subtle, var(--mn-border-subtle));
+	--wt-selection: color-mix(in oklab, var(--suite-accent, var(--mn-accent)) 28%, transparent);
+	--wt-line-highlight: color-mix(in oklab, var(--suite-fg-primary, var(--mn-text-main)) 5%, transparent);
+	--wt-blue: var(--suite-accent, var(--mn-accent));
+	--wt-bold: var(--suite-fg-primary, var(--mn-text-main));
+	--wt-italic: var(--suite-fg-primary, var(--mn-text-main));
+	--wt-underline: var(--suite-fg-primary, var(--mn-text-main));
+	--wt-strike: var(--suite-fg-muted, var(--mn-fg-muted));
+	--wt-heading: var(--suite-accent, var(--mn-accent));
+	--wt-slate: var(--suite-fg-secondary, var(--mn-fg-secondary));
+	--wt-code-bg: var(--tpc-code-background, var(--mn-bg-elevated));
+	--wt-code-fg: var(--tpc-code-foreground, var(--suite-accent, var(--mn-accent)));
+	--wt-comment: var(--suite-fg-muted, var(--mn-fg-muted));
+}
+
+.mn-app-shell .tc-editor-codemirror6[data-cm6-theme="vanilla-dark"],
+.mn-app-shell[data-palette="dark"] .tc-editor-codemirror6[data-cm6-theme="vanilla"],
+.mn-app-shell[data-palette="dark"] .tc-editor-codemirror6:not([data-cm6-theme]) {
+	--wt-teal: #5eead4;
+	--wt-teal-dim: #2dd4bf;
+	--wt-violet: #c4b5fd;
+	--wt-cyan: #7dd3fc;
+	--wt-orange: #fdba74;
+	--wt-rose: #fda4af;
+	--wt-amber: #fde047;
+	--wt-purple: #c4b5fd;
+	--wt-green: #86efac;
+	--wt-red: #fca5a5;
+	--wt-highlight-bg: color-mix(in oklab, #facc15 24%, transparent);
+	--wt-highlight-fg: #fef08a;
+}
+
+.mn-app-shell .tc-editor-codemirror6 {
+	background-color: var(--wt-bg, var(--mn-bg-subtle));
+	color: var(--wt-fg, var(--suite-fg-primary, var(--mn-text-main)));
+	border: 1px solid var(--suite-border-control, var(--mn-border-control));
+	border-radius: var(--suite-radius-sm, var(--mn-radius-sm));
+	overflow: hidden;
+	transition: border-color var(--mn-transition), box-shadow var(--mn-transition), background-color var(--mn-transition);
+}
+
+.mn-app-shell .tc-editor-codemirror6:focus-within {
+	outline: 2px solid transparent;
+	outline-offset: 1px;
+	border-color: var(--suite-accent, var(--mn-accent));
+	box-shadow: var(--suite-focus-ring, 0 0 0 3px var(--mn-accent-soft));
+}
+
+.mn-app-shell .tc-editor-codemirror6[data-cm6-theme="vanilla"]:focus-within,
+.mn-app-shell .tc-editor-codemirror6[data-cm6-theme="vanilla-dark"]:focus-within,
+.mn-app-shell .tc-editor-codemirror6:not([data-cm6-theme]):focus-within {
+	--wt-bg: var(--mn-bg-surface);
+	background-color: var(--mn-bg-surface);
+}
+
+.mn-app-shell .tc-editor-codemirror6 .cm-editor {
+	background-color: transparent;
+	color: var(--wt-fg, var(--suite-fg-primary, var(--mn-text-main)));
+	font-family: var(--mn-font-mono);
+	font-size: 0.92rem;
+	line-height: 1.6;
+}
+
+.mn-app-shell .tc-editor-codemirror6 .cm-content {
+	caret-color: var(--wt-blue, var(--suite-accent, var(--mn-accent)));
+}
+
+.mn-app-shell .tc-editor-codemirror6 .cm-cursor {
+	border-left-color: var(--wt-blue, var(--suite-accent, var(--mn-accent)));
+}
+
+.mn-app-shell .tc-editor-codemirror6 .cm-gutters {
+	background-color: var(--wt-bg-subtle, var(--mn-bg-card));
+	border-right: 1px solid var(--wt-border, var(--mn-border-subtle));
+	color: var(--wt-fg-faint, var(--suite-fg-muted, var(--mn-fg-muted)));
+}
+
+.mn-app-shell .tc-editor-codemirror6 .cm-activeLine,
+.mn-app-shell .tc-editor-codemirror6 .cm-activeLineGutter {
+	background-color: var(--wt-line-highlight, color-mix(in oklab, var(--suite-fg-primary, var(--mn-text-main)) 5%, transparent));
+}
+
+.mn-app-shell .tc-editor-codemirror6 .cm-selectionBackground,
+.mn-app-shell .tc-editor-codemirror6 .cm-selectionBackground *,
+.mn-app-shell .tc-editor-codemirror6 .cm-focused .cm-selectionBackground,
+.mn-app-shell .tc-editor-codemirror6 .cm-focused .cm-selectionBackground *,
+.mn-app-shell .tc-editor-codemirror6 .cm-line ::selection,
+.mn-app-shell .tc-editor-codemirror6 .cm-line *::selection {
+	background-color: var(--wt-selection, color-mix(in oklab, var(--suite-accent, var(--mn-accent)) 28%, transparent)) !important;
+	color: inherit !important;
+}
+
+.mn-app-shell .tc-editor-codemirror6 .cm-foldPlaceholder {
+	background-color: var(--mn-bg-elevated);
+	color: var(--suite-fg-secondary, var(--mn-fg-secondary));
+	border: 1px solid var(--mn-border-subtle);
+}
+
+.mn-app-shell .tc-editor-codemirror6 .cm-panels {
+	background-color: var(--mn-bg-elevated);
+	color: var(--suite-fg-primary, var(--mn-text-main));
+	border-color: var(--mn-border-subtle);
+}
+
+.mn-app-shell .tc-editor-codemirror6 .cm-textfield {
+	background-color: var(--suite-surface-input, var(--mn-bg-surface)) !important;
+	color: var(--suite-fg-primary, var(--mn-text-main));
+	border: 1px solid var(--suite-border-control, var(--mn-border-control));
+	border-radius: var(--suite-radius-xs, 6px);
+}
+
+.mn-app-shell .cm-tooltip,
+.mn-app-shell .cm-tooltip-autocomplete {
+	background-color: var(--mn-bg-elevated) !important;
+	color: var(--suite-fg-primary, var(--mn-text-main));
+	border: 1px solid var(--mn-border-strong) !important;
+	border-radius: var(--suite-radius-sm, var(--mn-radius-sm));
+	box-shadow: var(--mn-shadow-popover);
+}
+
+.mn-app-shell .cm-tooltip-autocomplete .cm-completionLabel {
+	color: var(--suite-fg-primary, var(--mn-text-main));
+}
+
+.mn-app-shell .cm-tooltip-autocomplete .cm-completionDetail,
+.mn-app-shell .cm-tooltip-autocomplete .cm-completionIcon {
+	color: var(--suite-fg-muted, var(--mn-fg-muted));
+}
+
+.mn-app-shell .cm-tooltip-autocomplete li[aria-selected] {
+	background-color: var(--suite-accent, var(--mn-accent)) !important;
+	color: var(--suite-fg-on-accent, #ffffff) !important;
+}
+
+.mn-app-shell .cm-tooltip-autocomplete li[aria-selected] .cm-completionLabel,
+.mn-app-shell .cm-tooltip-autocomplete li[aria-selected] .cm-completionDetail,
+.mn-app-shell .cm-tooltip-autocomplete li[aria-selected] .cm-completionIcon,
+.mn-app-shell .cm-tooltip-autocomplete li[aria-selected] .cm-completionMatchedText {
+	color: var(--suite-fg-on-accent, #ffffff) !important;
+}
+
+.mn-app-shell .cm-config-table select,
+.mn-app-shell .cm-config-table input[type="text"] {
+	background-color: var(--suite-surface-input, var(--mn-bg-surface));
+	color: var(--suite-fg-primary, var(--mn-text-main));
+	border: 1px solid var(--suite-border-control, var(--mn-border-control));
+	border-radius: var(--suite-radius-xs, 6px);
 }
 
 /* Modern Editor Formatting Toolbar (.tc-editor-toolbar) */

@@ -30,6 +30,7 @@ type: text/vnd.tiddlywiki
 \function .pull-cond-pass(item, tid) [<item>has[condition]then<item>] :map[<tid>subfilter{!!condition}limit[1]] +[!is[blank]]
 \function .pull-visible(item, tid) [<item>!has[condition]then[yes]] ~[.pull-cond-pass<item>,<tid>]
 \function .visible-pull-actions(tid) [all[shadows+tiddlers]tag[$:/tags/Slipstream/PullAction]!has[draft.of]] :filter[.pull-visible<currentTiddler>,<tid>]
+\function .palette-scheme() [{$:/palette}trim[]get[color-scheme]match[dark]then[dark]else[light]]
 \function .container-classes() tc-page-container mn-app-shell [.is-left-open[]match[yes]then[mn-left-open]else[mn-left-collapsed]] [{$:/state/slipstream/right-panel}match[no]then[mn-right-collapsed]else[mn-right-open]] [.is-mobile[]match[yes]then[mn-is-mobile]else[mn-is-desktop]] [.is-mobile[]match[no]then<.desktop-class>] [[tc-page-view-]addsuffix<.active-storyview>] [{$:/state/slipstream/zen-mode}match[yes]then[mn-zen-mode]] [.is-split-active[]match[yes]then[mn-split-active]] +[join[ ]]
 
 \procedure handle-pull-action()
@@ -93,7 +94,7 @@ type: text/vnd.tiddlywiki
 	>
 		<$messagecatcher $tm-navigate=<<redirected-navigate-actions>> $tm-slipstream-pull-action=<<handle-pull-action>>>
 			<$dropzone enable=<<tv-enable-drag-and-drop>> class="tc-dropzone">
-				<div class=<<.container-classes>> style=`--mn-reading-width: ${ [{$:/config/slipstream/reading-width}!is[blank]else[840px]] }$; --mn-wide-width: ${ [{$:/config/slipstream/wide-width}!is[blank]else[1120px]] }$; --mn-left-width: ${ [.left-width[]] }$; --mn-right-width: ${ [.right-width[]] }$; --mn-split-ratio: ${ [.split-ratio[]] }$;`>
+				<div class=<<.container-classes>> data-palette=<<.palette-scheme>> style=`--mn-reading-width: ${ [{$:/config/slipstream/reading-width}!is[blank]else[840px]] }$; --mn-wide-width: ${ [{$:/config/slipstream/wide-width}!is[blank]else[1120px]] }$; --mn-left-width: ${ [.left-width[]] }$; --mn-right-width: ${ [.right-width[]] }$; --mn-split-ratio: ${ [.split-ratio[]] }$;`>
 					<a class="mn-skip-link" href="#mn-main-content">Skip to main content</a>
 					{{$:/core/ui/PageTemplate/pluginreloadwarning}}
 					{{$:/core/ui/PageTemplate/alerts}}

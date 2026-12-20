@@ -3357,6 +3357,52 @@ describe("Slipstream Plugin ($:/plugins/mblackman/slipstream)", () => {
     expect(origCalls).toBe(2);
     expect(externalEngine._mnResizeObserver).toBeUndefined();
   });
+
+  test("provides dark-mode readable CodeMirror 6 compatibility scoped to .mn-app-shell without clobbering third-party CM6 themes", () => {
+    const prevPalette = $tw.wiki.getTiddler("$:/palette");
+    try {
+      // 1. Layout emits data-palette="dark" for SlipstreamDark and "light" for SlipstreamLight
+      $tw.wiki.addTiddler({
+        title: "$:/palette",
+        text: "$:/plugins/mblackman/slipstream/palettes/SlipstreamDark",
+      });
+      const darkLayoutHtml = $tw.wiki.renderTiddler(
+        "text/html",
+        "$:/plugins/mblackman/slipstream/ui/Layout"
+      );
+      expect(darkLayoutHtml).toContain('data-palette="dark"');
+
+      $tw.wiki.addTiddler({
+        title: "$:/palette",
+        text: "$:/plugins/mblackman/slipstream/palettes/SlipstreamLight",
+      });
+      const lightLayoutHtml = $tw.wiki.renderTiddler(
+        "text/html",
+        "$:/plugins/mblackman/slipstream/ui/Layout"
+      );
+      expect(lightLayoutHtml).toContain('data-palette="light"');
+    } finally {
+      if (prevPalette) {
+        $tw.wiki.addTiddler(prevPalette);
+      } else {
+        $tw.wiki.deleteTiddler("$:/palette");
+      }
+    }
+
+    // 2. Verify core.css bridges default CM6 --wt-* tokens and fixes selection/cursor/panel contrast
+    const css = fs.readFileSync(path.join(PLUGIN_DIR, "styles/core.css"), "utf8");
+    expect(css).toContain('.mn-app-shell .tc-editor-codemirror6[data-cm6-theme="vanilla"]');
+    expect(css).toContain('.mn-app-shell .tc-editor-codemirror6[data-cm6-theme="vanilla-dark"]');
+    expect(css).toContain(".mn-app-shell .tc-editor-codemirror6:not([data-cm6-theme])");
+    expect(css).toContain('--wt-fg: var(--suite-fg-primary, var(--mn-text-main));');
+    expect(css).toContain('--wt-fg-faint: var(--suite-fg-muted, var(--mn-fg-muted));');
+    expect(css).toContain(".mn-app-shell .tc-editor-codemirror6 .cm-selectionBackground");
+    expect(css).toContain("color: inherit !important;");
+    expect(css).toContain(".mn-app-shell .tc-editor-codemirror6 .cm-cursor");
+    expect(css).toContain(".mn-app-shell .cm-tooltip-autocomplete li[aria-selected]");
+    expect(css).toContain(".mn-app-shell .cm-config-table select");
+    expect(css).toContain(".mn-app-shell.mn-desktop-document-mode .mn-story-container .tc-tiddler-edit-frame .tc-editor-codemirror6");
+  });
 });
 
 
