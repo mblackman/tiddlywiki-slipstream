@@ -2,6 +2,11 @@
 
 All notable changes to **Slipstream** (`$:/plugins/mblackman/slipstream`) are documented in this file.
 
+## [1.1.3] - 2026-12-20
+
+### Fixed
+- **CodeMirror 6 Dark-Mode Compatibility**: Emitted `data-palette="dark|light"` on `.mn-app-shell` in `ui/Layout.tid` and added Slipstream-scoped `.tc-editor-codemirror6` styles in `styles/core.css` that bridge default `--wt-*` tokens (`vanilla`, `vanilla-dark`, or unset) to Slipstream palette tokens while preserving third-party CM6 theme sub-plugins, fixing dark-mode text, line-number, selection, caret, panel, autocomplete, and Control Panel contrast.
+
 ## [1.1.2] - 2026-12-20
 
 ### Fixed

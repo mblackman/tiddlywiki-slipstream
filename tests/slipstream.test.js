@@ -2686,9 +2686,9 @@ describe("Slipstream Plugin ($:/plugins/mblackman/slipstream)", () => {
     const welcome = fs.readFileSync(path.join(ROOT_DIR, "demo/tiddlers/Welcome to Slipstream.tid"), "utf8");
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, "package.json"), "utf8"));
     const pluginInfo = JSON.parse(fs.readFileSync(path.join(PLUGIN_DIR, "plugin.info"), "utf8"));
-    expect(pkg.version).toBe("1.1.2");
-    expect(pluginInfo.version).toBe("1.1.2");
-    expect(welcome).toMatch(/^version:\s*1\.1\.2$/m);
+    expect(pkg.version).toBe("1.1.3");
+    expect(pluginInfo.version).toBe("1.1.3");
+    expect(welcome).toMatch(/^version:\s*1\.1\.3$/m);
     expect(css).toMatch(/\.tc-file-input-wrapper\s*\{[^}]*flex:\s*0 0 auto !important/s);
     expect(css).toMatch(/\.mn-app-shell \.mn-sidebar-tabs-section \.tc-sidebar-tabs-more button\[aria-label="tag manager"\]/);
   });
