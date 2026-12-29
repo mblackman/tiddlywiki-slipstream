@@ -32,11 +32,11 @@ jobs:
             exit 1
           fi
 
-      - name: Run unit tests (open-handle check)
-        run: npx jest --detectOpenHandles
-
       - name: Build plugin, demo, and CPL library
         run: npm run build-all
+
+      - name: Run unit tests (open-handle check)
+        run: npx jest --detectOpenHandles
 
       - name: Upload build output
         uses: actions/upload-artifact@v4
