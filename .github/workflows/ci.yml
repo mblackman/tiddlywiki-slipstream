@@ -28,8 +28,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run tests
-        run: npm test
+      - name: Run unit tests (open-handle check)
+        run: npx jest --detectOpenHandles
 
       - name: Build plugin, demo, and CPL library
         run: npm run build-all
@@ -45,6 +45,15 @@ jobs:
             build/index.html
           if-no-files-found: error
           retention-days: 14
+
+      - name: Upload build output for downstream jobs
+        uses: actions/upload-artifact@v4
+        with:
+          name: slipstream-build
+          path: build/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
 
   e2e-browser:
     needs: test-and-build
@@ -62,8 +71,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build demo wiki
-        run: npm run build-all
+      - name: Download build output
+        uses: actions/download-artifact@v4
+        with:
+          name: slipstream-build
+          path: build
 
       - name: Cache Playwright Chromium
         id: playwright-cache
@@ -81,6 +93,8 @@ jobs:
         run: npx playwright install-deps chromium
 
       - name: Run Playwright browser regression suite
+        env:
+          SLIPSTREAM_TRUST_ARTIFACT_HASH: "1"
         run: npm run test:e2e
 
       - name: Upload Playwright report on failure
@@ -103,20 +117,14 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Install Node.js
-        uses: actions/setup-node@v4
+      - name: Download build output
+        uses: actions/download-artifact@v4
         with:
-          node-version: lts/*
-          cache: npm
+          name: slipstream-build
+          path: build
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build demo wiki
-        run: npm run build-all
+      - name: Strip internal CI fingerprint before publishing
+        run: rm -f build/.build-fingerprint.json
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

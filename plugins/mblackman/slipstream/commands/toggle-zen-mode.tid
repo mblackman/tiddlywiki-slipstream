@@ -8,4 +8,4 @@ icon: $:/core/images/full-screen-button
 type: text/vnd.tiddlywiki
 
 \whitespace trim
-<$action-setfield $tiddler="$:/state/slipstream/zen-mode" text={{{ [{$:/state/slipstream/zen-mode}match[yes]then[no]else[yes]] }}} $timestamp="no"/>
+<$action-setfield $tiddler="$:/temp/slipstream/zen-mode" text={{{ [{$:/temp/slipstream/zen-mode}match[yes]then[no]else[yes]] }}} $timestamp="no"/>

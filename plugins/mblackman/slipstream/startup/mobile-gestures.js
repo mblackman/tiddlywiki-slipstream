@@ -11,15 +11,30 @@ and unified top-of-scroll pull gesture (PullAction / opt-in mobile pull-down sea
 
 "use strict";
 
+var runtime;
+try {
+	runtime = require("$:/plugins/mblackman/slipstream/lib/runtime.js");
+} catch(e) {
+	runtime = require("../lib/runtime.js");
+}
+
 exports.name = "slipstream-mobile-gestures";
 exports.after = ["story", "slipstream-sync-history"];
 exports.synchronous = true;
 
-var SLIPSTREAM_LAYOUT = "$:/plugins/mblackman/slipstream/ui/Layout";
+var SLIPSTREAM_LAYOUT = runtime.SLIPSTREAM_LAYOUT;
+var KEYS = runtime.KEYS;
+var isSlipstreamLayout = runtime.isSlipstreamLayout;
+var getMobileBreakpoint = runtime.getMobileBreakpoint;
+var prefersReducedMotion = runtime.prefersReducedMotion;
+var getActiveTiddlerTitle = runtime.getActiveTiddlerTitle;
+
 var PULL_ACTION_TAG = "$:/tags/Slipstream/PullAction";
-var EDGE_DEAD_ZONE_PX = 28;
+var EDGE_DEAD_ZONE_PX = 36;
 var SWIPE_MIN_DX_PX = 56;
 var SWIPE_DIRECTION_RATIO = 1.5;
+var SWIPE_FEEDBACK_LOCK_PX = 12;
+var SWIPE_FEEDBACK_MAX_PX = 24;
 var PULL_REVEAL_DY_PX = 16;
 var PULL_TRIGGER_DY_PX = 72;
 var PULL_DIRECTION_RATIO = 1.5;
@@ -32,6 +47,14 @@ var EXCLUDED_SWIPE_SELECTOR = [
 	"pre",
 	"code",
 	"table",
+	".cm-editor",
+	"input[type='range']",
+	"[role='slider']",
+	".stream-list",
+	".stream-node-block",
+	".tc-draggable",
+	".tc-droppable",
+	"[draggable='true']",
 	".mn-mobile-pill-strip",
 	".mn-pill-row",
 	".mn-grid",
@@ -43,53 +66,15 @@ var EXCLUDED_SWIPE_SELECTOR = [
 var PULL_EXCLUDED_SELECTOR = "input, textarea, select, [contenteditable='true'], .mn-bottom-sheet, .mn-mobile-editor-bar, [data-pull-ignore]";
 
 var cleanupInstance = null;
-
-function isSlipstreamLayout(wiki) {
-	var w = wiki || (typeof $tw !== "undefined" ? $tw.wiki : null);
-	if(!w || typeof w.getTiddlerText !== "function") {
-		return false;
-	}
-	return (w.getTiddlerText("$:/layout") || "").trim() === SLIPSTREAM_LAYOUT;
-}
-
-function getMobileBreakpoint(wiki) {
-	var w = wiki || (typeof $tw !== "undefined" ? $tw.wiki : null);
-	var raw = w && typeof w.getTiddlerText === "function"
-		? w.getTiddlerText("$:/config/slipstream/mobile-breakpoint", "1024")
-		: "1024";
-	var parsed = parseInt((raw || "1024").trim(), 10);
-	return (!isNaN(parsed) && parsed > 0) ? parsed : 1024;
-}
+var registeredPullRootWidget = null;
+var swipeCleanupRaf1 = null;
+var swipeCleanupRaf2 = null;
 
 function isMobileViewport(appShell, win, wiki) {
 	if(!appShell) {
 		return false;
 	}
-	if(appShell.classList) {
-		if(appShell.classList.contains("mn-is-mobile")) {
-			return true;
-		}
-		if(appShell.classList.contains("mn-is-desktop")) {
-			return false;
-		}
-	}
-	var w = win || (typeof window !== "undefined" ? window : null);
-	if(w && typeof w.innerWidth === "number") {
-		return w.innerWidth < getMobileBreakpoint(wiki);
-	}
-	return false;
-}
-
-function prefersReducedMotion(win) {
-	var w = win || (typeof window !== "undefined" ? window : null);
-	if(!w || typeof w.matchMedia !== "function") {
-		return false;
-	}
-	try {
-		return !!w.matchMedia("(prefers-reduced-motion: reduce)").matches;
-	} catch(e) {
-		return false;
-	}
+	return runtime.isMobileViewport(appShell, win, wiki);
 }
 
 function getScrollTop(win, doc) {
@@ -145,6 +130,16 @@ function hasHorizontalScrollableAncestor(target, boundary, win) {
 	return false;
 }
 
+function isTouchBlockedByPlugin(event) {
+	if(event && event.defaultPrevented) {
+		return true;
+	}
+	if(typeof $tw !== "undefined" && $tw && $tw.dragInProgress) {
+		return true;
+	}
+	return false;
+}
+
 function isExcludedSwipeTarget(target, storyContainer, win) {
 	if(!target || !storyContainer) {
 		return true;
@@ -172,13 +167,13 @@ function hasOpenOverlay(appShell, wiki) {
 		}
 	}
 	if(wiki && typeof wiki.getTiddlerText === "function") {
-		if((wiki.getTiddlerText("$:/state/slipstream/mobile-context-sheet") || "").trim() === "open") {
+		if((wiki.getTiddlerText(KEYS.MOBILE_CONTEXT_SHEET) || "").trim() === "open") {
 			return true;
 		}
-		if((wiki.getTiddlerText("$:/state/slipstream/mobile-action-sheet") || "").trim() === "open") {
+		if((wiki.getTiddlerText(KEYS.MOBILE_ACTION_SHEET) || "").trim() === "open") {
 			return true;
 		}
-		if((wiki.getTiddlerText("$:/state/slipstream/mobile-search") || "").trim() === "open") {
+		if((wiki.getTiddlerText(KEYS.MOBILE_SEARCH) || "").trim() === "open") {
 			return true;
 		}
 	}
@@ -190,19 +185,6 @@ function getStoryList(wiki) {
 		return [];
 	}
 	return wiki.getTiddlerList("$:/StoryList") || [];
-}
-
-function getActiveTiddlerTitle(wiki) {
-	var storyList = getStoryList(wiki);
-	if(storyList.length === 0) {
-		return "";
-	}
-	var historyTiddler = wiki && typeof wiki.getTiddler === "function" ? wiki.getTiddler("$:/HistoryList") : null;
-	var current = historyTiddler && historyTiddler.fields ? historyTiddler.fields["current-tiddler"] : "";
-	if(current && storyList.indexOf(current) !== -1) {
-		return current;
-	}
-	return storyList[0] || "";
 }
 
 function isDraftTiddler(wiki, title) {
@@ -343,31 +325,150 @@ function centerActivePillChip(doc, win, wiki) {
 	return false;
 }
 
+function cancelSwipeDirectionCleanup() {
+	if(typeof cancelAnimationFrame === "function") {
+		if(swipeCleanupRaf1 !== null) {
+			cancelAnimationFrame(swipeCleanupRaf1);
+			swipeCleanupRaf1 = null;
+		}
+		if(swipeCleanupRaf2 !== null) {
+			cancelAnimationFrame(swipeCleanupRaf2);
+			swipeCleanupRaf2 = null;
+		}
+	} else {
+		swipeCleanupRaf1 = null;
+		swipeCleanupRaf2 = null;
+	}
+}
+
+function scheduleSwipeDirectionCleanup() {
+	if(typeof window === "undefined" || typeof requestAnimationFrame !== "function") {
+		return;
+	}
+	cancelSwipeDirectionCleanup();
+	swipeCleanupRaf1 = requestAnimationFrame(function() {
+		swipeCleanupRaf1 = null;
+		swipeCleanupRaf2 = requestAnimationFrame(function() {
+			swipeCleanupRaf2 = null;
+			if(window.__mnSwipeDirection) {
+				window.__mnSwipeDirection = 0;
+			}
+		});
+	});
+}
+
 function dispatchNavigation(targetTitle, wiki, rootWidgetOverride) {
-	var rootWidget = rootWidgetOverride || (typeof $tw !== "undefined" ? $tw.rootWidget : null);
-	if(rootWidget && typeof rootWidget.dispatchEvent === "function") {
-		rootWidget.dispatchEvent({
+	var navigated = false;
+	if(rootWidgetOverride && typeof rootWidgetOverride.dispatchEvent === "function") {
+		rootWidgetOverride.dispatchEvent({
 			type: "tm-navigate",
 			navigateTo: targetTitle
 		});
-		return true;
+		navigated = true;
+	} else {
+		var w = wiki || (typeof $tw !== "undefined" ? $tw.wiki : null);
+		if(w && targetTitle) {
+			if(
+				typeof $tw !== "undefined" &&
+				typeof $tw.Story === "function" &&
+				typeof w.getTiddlerList === "function" &&
+				typeof w.getTiddlerData === "function" &&
+				typeof w.setTiddlerData === "function" &&
+				typeof w.getCreationFields === "function" &&
+				typeof w.getModificationFields === "function"
+			) {
+				var story = new $tw.Story({ wiki: w });
+				story.addToStory(targetTitle);
+				var existingHistory = w.getTiddlerData("$:/HistoryList", []);
+				if(!Array.isArray(existingHistory)) {
+					existingHistory = [];
+				}
+				var updatedHistory = existingHistory.slice();
+				updatedHistory.push({ title: targetTitle });
+				w.setTiddlerData("$:/HistoryList", updatedHistory, { "current-tiddler": targetTitle });
+				navigated = true;
+			} else if(typeof w.getTiddlerList === "function" && typeof w.setTiddlerData === "function") {
+				var storyList = w.getTiddlerList("$:/StoryList") || [];
+				if(storyList.indexOf(targetTitle) === -1 && typeof w.addTiddler === "function") {
+					var existingStory = typeof w.getTiddler === "function" ? w.getTiddler("$:/StoryList") : null;
+					var nextList = [targetTitle].concat(storyList);
+					if(existingStory && typeof $tw !== "undefined" && typeof $tw.Tiddler === "function") {
+						w.addTiddler(new $tw.Tiddler(existingStory, { title: "$:/StoryList", list: nextList }));
+					} else {
+						w.addTiddler({
+							title: "$:/StoryList",
+							list: nextList
+						});
+					}
+				}
+				var histData = typeof w.getTiddlerData === "function" ? w.getTiddlerData("$:/HistoryList", []) : [];
+				if(!Array.isArray(histData)) {
+					histData = [];
+				}
+				var nextHistory = histData.slice();
+				nextHistory.push({ title: targetTitle });
+				w.setTiddlerData("$:/HistoryList", nextHistory, { "current-tiddler": targetTitle });
+				navigated = true;
+			} else if(typeof w.setText === "function") {
+				w.setText("$:/HistoryList", "current-tiddler", undefined, targetTitle, { suppressTimestamp: true });
+				navigated = true;
+			}
+		}
 	}
-	if(wiki && typeof wiki.setText === "function") {
-		wiki.setText("$:/HistoryList", "current-tiddler", undefined, targetTitle, { suppressTimestamp: true });
-		return true;
+	scheduleSwipeDirectionCleanup();
+	return navigated;
+}
+
+function handlePullActionEvent(event, wikiOverride, rootWidgetOverride) {
+	var wiki = wikiOverride || (typeof $tw !== "undefined" ? $tw.wiki : null);
+	var rootWidget = rootWidgetOverride || (typeof $tw !== "undefined" ? $tw.rootWidget : null);
+	if(!wiki || !rootWidget || typeof rootWidget.invokeActionString !== "function" || !isSlipstreamLayout(wiki)) {
+		return false;
+	}
+	var activeTitle = (event && typeof event.param === "string" && event.param.length > 0)
+		? event.param
+		: getActiveTiddlerTitle(wiki);
+	var actionTitles = getActivePullActions(wiki, activeTitle);
+	for(var i = 0; i < actionTitles.length; i++) {
+		var tiddler = typeof wiki.getTiddler === "function" ? wiki.getTiddler(actionTitles[i]) : null;
+		if(tiddler && tiddler.fields && typeof tiddler.fields.text === "string" && tiddler.fields.text.trim()) {
+			rootWidget.invokeActionString(tiddler.fields.text, rootWidget, event, {
+				currentTiddler: activeTitle
+			});
+		}
 	}
 	return false;
 }
 
+function registerPullActionListener() {
+	if(typeof $tw !== "undefined" && $tw.rootWidget && typeof $tw.rootWidget.addEventListener === "function" && $tw.wiki) {
+		if(registeredPullRootWidget === $tw.rootWidget) {
+			return;
+		}
+		$tw.rootWidget.addEventListener("tm-slipstream-pull-action", function(event) {
+			return handlePullActionEvent(event, $tw.wiki, $tw.rootWidget);
+		});
+		registeredPullRootWidget = $tw.rootWidget;
+	}
+}
+
+function writeTempState(wiki, title, text) {
+	if(typeof wiki.setText === "function") {
+		wiki.setText(title, "text", undefined, text, { suppressTimestamp: true });
+	} else if(typeof wiki.addTiddler === "function") {
+		wiki.addTiddler({ title: title, text: text });
+	}
+}
+
 function triggerMobileSearch(wiki) {
-	if(!wiki || typeof wiki.addTiddler !== "function") {
+	if(!wiki || (typeof wiki.addTiddler !== "function" && typeof wiki.setText !== "function")) {
 		return false;
 	}
-	wiki.addTiddler({ title: "$:/state/slipstream/mobile-context-sheet", text: "closed" });
-	wiki.addTiddler({ title: "$:/state/slipstream/mobile-action-sheet", text: "closed" });
-	wiki.addTiddler({ title: "$:/state/slipstream/left-panel", text: "no" });
-	wiki.addTiddler({ title: "$:/state/slipstream/mobile-search", text: "open" });
-	wiki.addTiddler({ title: "$:/state/slipstream/search-open", text: "yes" });
+	writeTempState(wiki, KEYS.MOBILE_CONTEXT_SHEET, "closed");
+	writeTempState(wiki, KEYS.MOBILE_ACTION_SHEET, "closed");
+	writeTempState(wiki, KEYS.LEFT_PANEL, "no");
+	writeTempState(wiki, KEYS.MOBILE_SEARCH, "open");
+	writeTempState(wiki, KEYS.SEARCH_OPEN, "yes");
 	return true;
 }
 
@@ -385,8 +486,20 @@ function attach(docOverride, winOverride, wikiOverride, rootWidgetOverride) {
 	var pullState = null;
 	var pullListenersAttached = false;
 	var pullModeInfo = { mode: "none", actions: [], label: "" };
+	var knownPullActionTitles = Object.create(null);
 	var pillCenterRaf = null;
 	var indicatorEl = null;
+
+	function resetSwipeFeedback(state) {
+		if(!state || !state.storyContainer || !state.feedbackApplied) {
+			return;
+		}
+		if(state.storyContainer.style) {
+			state.storyContainer.style.transform = "";
+			state.storyContainer.style.transition = "";
+		}
+		state.feedbackApplied = false;
+	}
 
 	function getWiki() {
 		return wikiOverride || (typeof $tw !== "undefined" ? $tw.wiki : null);
@@ -434,7 +547,7 @@ function attach(docOverride, winOverride, wikiOverride, rootWidgetOverride) {
 
 	function onSwipeTouchStart(event) {
 		swipeState = null;
-		if(!event || !event.touches || event.touches.length !== 1) {
+		if(!event || isTouchBlockedByPlugin(event) || !event.touches || event.touches.length !== 1) {
 			return;
 		}
 		var wiki = getWiki();
@@ -469,6 +582,9 @@ function attach(docOverride, winOverride, wikiOverride, rootWidgetOverride) {
 			startY: touch.clientY,
 			lastX: touch.clientX,
 			lastY: touch.clientY,
+			storyContainer: storyContainer,
+			horizontalLocked: false,
+			feedbackApplied: false,
 			aborted: false
 		};
 	}
@@ -477,13 +593,32 @@ function attach(docOverride, winOverride, wikiOverride, rootWidgetOverride) {
 		if(!swipeState || swipeState.aborted) {
 			return;
 		}
-		if(!event || !event.touches || event.touches.length !== 1 || isPinchZoomed(win)) {
+		if(!event || isTouchBlockedByPlugin(event) || !event.touches || event.touches.length !== 1 || isPinchZoomed(win)) {
 			swipeState.aborted = true;
+			resetSwipeFeedback(swipeState);
 			return;
 		}
 		var touch = event.touches[0];
 		swipeState.lastX = touch.clientX;
 		swipeState.lastY = touch.clientY;
+		var dx = touch.clientX - swipeState.startX;
+		var dy = touch.clientY - swipeState.startY;
+		if(!swipeState.horizontalLocked) {
+			if(Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > SWIPE_FEEDBACK_LOCK_PX) {
+				swipeState.aborted = true;
+				resetSwipeFeedback(swipeState);
+				return;
+			}
+			if(Math.abs(dx) >= SWIPE_FEEDBACK_LOCK_PX && Math.abs(dx) > Math.abs(dy) * SWIPE_DIRECTION_RATIO) {
+				swipeState.horizontalLocked = true;
+			}
+		}
+		if(swipeState.horizontalLocked && swipeState.storyContainer && swipeState.storyContainer.style && !prefersReducedMotion(win)) {
+			var clampedDx = Math.max(-SWIPE_FEEDBACK_MAX_PX, Math.min(SWIPE_FEEDBACK_MAX_PX, Math.round(dx * 0.25)));
+			swipeState.storyContainer.style.transition = "none";
+			swipeState.storyContainer.style.transform = "translateX(" + clampedDx + "px)";
+			swipeState.feedbackApplied = true;
+		}
 	}
 
 	function onSwipeTouchEnd(event) {
@@ -492,7 +627,8 @@ function attach(docOverride, winOverride, wikiOverride, rootWidgetOverride) {
 		}
 		var state = swipeState;
 		swipeState = null;
-		if(state.aborted) {
+		resetSwipeFeedback(state);
+		if(state.aborted || isTouchBlockedByPlugin(event)) {
 			return;
 		}
 		var endTouch = (event && event.changedTouches && event.changedTouches[0]) ? event.changedTouches[0] : null;
@@ -533,7 +669,10 @@ function attach(docOverride, winOverride, wikiOverride, rootWidgetOverride) {
 	}
 
 	function onSwipeTouchCancel() {
-		swipeState = null;
+		if(swipeState) {
+			resetSwipeFeedback(swipeState);
+			swipeState = null;
+		}
 	}
 
 	function onPullTouchStart(event) {
@@ -541,7 +680,7 @@ function attach(docOverride, winOverride, wikiOverride, rootWidgetOverride) {
 		if(pullModeInfo.mode === "none") {
 			return;
 		}
-		if(!event || !event.touches || event.touches.length !== 1) {
+		if(!event || isTouchBlockedByPlugin(event) || !event.touches || event.touches.length !== 1) {
 			return;
 		}
 		var wiki = getWiki();
@@ -577,7 +716,7 @@ function attach(docOverride, winOverride, wikiOverride, rootWidgetOverride) {
 		if(!pullState || pullState.aborted) {
 			return;
 		}
-		if(!event || !event.touches || event.touches.length !== 1 || isPinchZoomed(win)) {
+		if(!event || isTouchBlockedByPlugin(event) || !event.touches || event.touches.length !== 1 || isPinchZoomed(win)) {
 			pullState.aborted = true;
 			hideIndicator();
 			return;
@@ -627,7 +766,7 @@ function attach(docOverride, winOverride, wikiOverride, rootWidgetOverride) {
 		var state = pullState;
 		pullState = null;
 		hideIndicator();
-		if(state.aborted) {
+		if(state.aborted || isTouchBlockedByPlugin(event)) {
 			return;
 		}
 		var endTouch = (event && event.changedTouches && event.changedTouches[0]) ? event.changedTouches[0] : null;
@@ -686,10 +825,56 @@ function attach(docOverride, winOverride, wikiOverride, rootWidgetOverride) {
 		removeIndicator();
 	}
 
+	function recordKnownPullActions(wiki, actions) {
+		knownPullActionTitles = Object.create(null);
+		if(Array.isArray(actions)) {
+			for(var i = 0; i < actions.length; i++) {
+				knownPullActionTitles[actions[i]] = true;
+			}
+		}
+		if(wiki && typeof wiki.filterTiddlers === "function") {
+			var allTagged = wiki.filterTiddlers("[all[shadows+tiddlers]tag[" + PULL_ACTION_TAG + "]!has[draft.of]]");
+			for(var j = 0; j < allTagged.length; j++) {
+				knownPullActionTitles[allTagged[j]] = true;
+			}
+		}
+	}
+
+	function shouldResyncPullRegistration(changes, wiki) {
+		if(!changes) {
+			return false;
+		}
+		if(
+			changes["$:/layout"] ||
+			changes["$:/HistoryList"] ||
+			changes["$:/StoryList"] ||
+			changes["$:/config/slipstream/mobile-pull-search"] ||
+			changes["$:/config/slipstream/mobile-breakpoint"] ||
+			changes["$:/info/browser/window/system/main/client/width"]
+		) {
+			return true;
+		}
+		for(var title in changes) {
+			if(!Object.prototype.hasOwnProperty.call(changes, title)) {
+				continue;
+			}
+			if(knownPullActionTitles[title]) {
+				return true;
+			}
+			if(wiki && typeof wiki.getTiddler === "function") {
+				var tid = wiki.getTiddler(title);
+				if(tid && tid.fields && Array.isArray(tid.fields.tags) && tid.fields.tags.indexOf(PULL_ACTION_TAG) !== -1) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
 	function syncPullGestureRegistration() {
 		var wiki = getWiki();
 		var appShell = getAppShell();
-		if(!isSlipstreamLayout(wiki)) {
+		if(!isSlipstreamLayout(wiki) || !appShell || !isMobileViewport(appShell, win, wiki)) {
 			pullModeInfo = { mode: "none", actions: [], label: "" };
 			detachPullListeners();
 			if(appShell && appShell.classList) {
@@ -700,6 +885,7 @@ function attach(docOverride, winOverride, wikiOverride, rootWidgetOverride) {
 		}
 		var activeTitle = getActiveTiddlerTitle(wiki);
 		pullModeInfo = resolvePullGestureMode(wiki, activeTitle);
+		recordKnownPullActions(wiki, pullModeInfo.actions);
 		if(pullModeInfo.mode === "none") {
 			detachPullListeners();
 			if(appShell && appShell.classList) {
@@ -721,6 +907,7 @@ function attach(docOverride, winOverride, wikiOverride, rootWidgetOverride) {
 			win.cancelAnimationFrame(pillCenterRaf);
 			pillCenterRaf = null;
 		}
+		cancelSwipeDirectionCleanup();
 		var run = function() {
 			pillCenterRaf = null;
 			var wiki = getWiki();
@@ -739,9 +926,23 @@ function attach(docOverride, winOverride, wikiOverride, rootWidgetOverride) {
 		if(!changes) {
 			return;
 		}
+		var wiki = getWiki();
 		if(changes["$:/HistoryList"] || changes["$:/StoryList"]) {
 			scheduleCenterActiveChip();
 		}
+		var appShell = getAppShell();
+		if(!appShell || !isMobileViewport(appShell, win, wiki)) {
+			if(pullListenersAttached || changes["$:/info/browser/window/system/main/client/width"] || changes["$:/layout"]) {
+				syncPullGestureRegistration();
+			}
+			return;
+		}
+		if(shouldResyncPullRegistration(changes, wiki)) {
+			syncPullGestureRegistration();
+		}
+	}
+
+	function onWindowResize() {
 		syncPullGestureRegistration();
 	}
 
@@ -749,6 +950,9 @@ function attach(docOverride, winOverride, wikiOverride, rootWidgetOverride) {
 	doc.addEventListener("touchmove", onSwipeTouchMove, { passive: true });
 	doc.addEventListener("touchend", onSwipeTouchEnd, { passive: true });
 	doc.addEventListener("touchcancel", onSwipeTouchCancel, { passive: true });
+	if(typeof win.addEventListener === "function") {
+		win.addEventListener("resize", onWindowResize, { passive: true });
+	}
 
 	var wiki = getWiki();
 	if(wiki && typeof wiki.addEventListener === "function") {
@@ -759,19 +963,26 @@ function attach(docOverride, winOverride, wikiOverride, rootWidgetOverride) {
 	scheduleCenterActiveChip();
 
 	var cleanup = function() {
+		if(swipeState) {
+			resetSwipeFeedback(swipeState);
+			swipeState = null;
+		}
 		doc.removeEventListener("touchstart", onSwipeTouchStart);
 		doc.removeEventListener("touchmove", onSwipeTouchMove);
 		doc.removeEventListener("touchend", onSwipeTouchEnd);
 		doc.removeEventListener("touchcancel", onSwipeTouchCancel);
+		if(typeof win.removeEventListener === "function") {
+			win.removeEventListener("resize", onWindowResize);
+		}
 		detachPullListeners();
 		if(pillCenterRaf && typeof win.cancelAnimationFrame === "function") {
 			win.cancelAnimationFrame(pillCenterRaf);
 			pillCenterRaf = null;
 		}
+		cancelSwipeDirectionCleanup();
 		if(wiki && typeof wiki.removeEventListener === "function") {
 			wiki.removeEventListener("change", onWikiChange);
 		}
-		swipeState = null;
 		if(cleanupInstance === cleanup) {
 			cleanupInstance = null;
 		}
@@ -784,13 +995,33 @@ function attach(docOverride, winOverride, wikiOverride, rootWidgetOverride) {
 }
 
 exports.startup = function() {
+	registerPullActionListener();
 	if(typeof window === "undefined" || typeof document === "undefined") {
 		return;
 	}
-	attach();
+	var activeCleanup = null;
+	runtime.onLayoutLifecycle({
+		attach: function() {
+			if(!activeCleanup) {
+				activeCleanup = attach();
+			}
+		},
+		detach: function() {
+			if(activeCleanup) {
+				activeCleanup();
+				activeCleanup = null;
+			}
+		}
+	}, $tw.wiki);
 };
 
 exports.attach = attach;
+exports.EDGE_DEAD_ZONE_PX = EDGE_DEAD_ZONE_PX;
+exports.SWIPE_FEEDBACK_MAX_PX = SWIPE_FEEDBACK_MAX_PX;
+exports.dispatchNavigation = dispatchNavigation;
+exports.handlePullActionEvent = handlePullActionEvent;
+exports.EXCLUDED_SWIPE_SELECTOR = EXCLUDED_SWIPE_SELECTOR;
+exports.isTouchBlockedByPlugin = isTouchBlockedByPlugin;
 exports.isEdgeDeadZone = isEdgeDeadZone;
 exports.isExcludedSwipeTarget = isExcludedSwipeTarget;
 exports.evaluateSwipeIntent = evaluateSwipeIntent;

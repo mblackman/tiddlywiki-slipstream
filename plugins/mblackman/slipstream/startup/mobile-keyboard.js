@@ -14,20 +14,29 @@ wikitext editing operations for .mn-mobile-editor-bar.
 
 "use strict";
 
+var runtime;
+try {
+	runtime = require("$:/plugins/mblackman/slipstream/lib/runtime.js");
+} catch(e) {
+	runtime = require("../lib/runtime.js");
+}
+
 exports.name = "slipstream-mobile-keyboard";
 exports.after = ["story", "slipstream-sync-history"];
 exports.synchronous = true;
 
-var SLIPSTREAM_LAYOUT = "$:/plugins/mblackman/slipstream/ui/Layout";
-var DEFAULT_BREAKPOINT = 1024;
+var SLIPSTREAM_LAYOUT = runtime.SLIPSTREAM_LAYOUT;
+var KEYS = runtime.KEYS;
+var isSlipstreamLayout = runtime.isSlipstreamLayout;
+var getMobileBreakpoint = runtime.getMobileBreakpoint;
 var KB_HEIGHT_THRESHOLD = 120;
-var SCREEN_SHRINK_THRESHOLD = 240;
 var MAX_UNDO_HISTORY = 50;
 var TEXT_INPUT_TYPE_RE = /^(text|search|url|email|tel|password|number)$/i;
 
 var baselineHeight = 0;
 var baselineWidth = 0;
 var rafId = null;
+var rafTimerId = null;
 var blurTimerId = null;
 var listenersAttached = false;
 var lastSelection = {
@@ -38,24 +47,11 @@ var lastSelection = {
 };
 var undoStacks = typeof WeakMap === "function" ? new WeakMap() : null;
 var boundIframeDocs = typeof WeakSet === "function" ? new WeakSet() : null;
+var attachedIframeDocs = [];
 var popupClampRafId = null;
-
-function isSlipstreamLayout(wiki) {
-	var w = wiki || (typeof $tw !== "undefined" ? $tw.wiki : null);
-	if(!w || typeof w.getTiddlerText !== "function") {
-		return false;
-	}
-	return (w.getTiddlerText("$:/layout") || "").trim() === SLIPSTREAM_LAYOUT;
-}
-
-function getMobileBreakpoint(wiki) {
-	var w = wiki || (typeof $tw !== "undefined" ? $tw.wiki : null);
-	if(!w || typeof w.getTiddlerText !== "function") {
-		return DEFAULT_BREAKPOINT;
-	}
-	var raw = parseInt((w.getTiddlerText("$:/config/slipstream/mobile-breakpoint") || "").trim(), 10);
-	return isNaN(raw) || raw <= 0 ? DEFAULT_BREAKPOINT : raw;
-}
+var popupClampTimerId = null;
+var wikiChangeListener = null;
+var boundWiki = null;
 
 function isEditorBarEnabled(wiki) {
 	var w = wiki || (typeof $tw !== "undefined" ? $tw.wiki : null);
@@ -69,15 +65,52 @@ function isMobileViewport(appShell, win, wiki) {
 	if(!appShell) {
 		return false;
 	}
-	if(appShell.classList && appShell.classList.contains("mn-is-mobile")) {
-		return true;
-	}
-	var wn = win || (typeof window !== "undefined" ? window : null);
-	if(!wn) {
+	return runtime.isMobileViewport(appShell, win, wiki);
+}
+
+function isMarkdownType(mimeType) {
+	if(typeof mimeType !== "string") {
 		return false;
 	}
-	var width = wn.innerWidth || 0;
-	return width > 0 && width < getMobileBreakpoint(wiki);
+	var normalized = mimeType.trim().toLowerCase().split(";")[0].trim();
+	return normalized === "text/markdown" || normalized === "text/x-markdown";
+}
+
+function resolveDraftMimeType(el, wiki) {
+	var w = wiki || (typeof $tw !== "undefined" ? $tw.wiki : null);
+	if(!w || typeof w.getTiddler !== "function") {
+		return "";
+	}
+	var title = "";
+	var host = getHostElement(el);
+	if(host && typeof host.closest === "function") {
+		var frame = host.closest(".tc-tiddler-edit-frame");
+		if(frame && typeof frame.getAttribute === "function") {
+			title = (frame.getAttribute("data-tiddler-title") || "").trim();
+		}
+	}
+	if(!title) {
+		title = runtime.getActiveTiddlerTitle(w);
+	}
+	if(!title) {
+		return "";
+	}
+	var tid = w.getTiddler(title);
+	return (tid && tid.fields && typeof tid.fields.type === "string") ? tid.fields.type : "";
+}
+
+function isContentEditableEl(el) {
+	if(!el) {
+		return false;
+	}
+	if(el.isContentEditable) {
+		return true;
+	}
+	if(typeof el.getAttribute === "function") {
+		var attr = el.getAttribute("contenteditable");
+		return attr === "true" || attr === "";
+	}
+	return false;
 }
 
 function isTextInputElement(el) {
@@ -91,7 +124,7 @@ function isTextInputElement(el) {
 	if(tag === "INPUT") {
 		return TEXT_INPUT_TYPE_RE.test(el.type || "text");
 	}
-	if(el.isContentEditable) {
+	if(isContentEditableEl(el)) {
 		return true;
 	}
 	return false;
@@ -127,9 +160,46 @@ function isInsideEditFrame(el) {
 	return Boolean(host.closest(".tc-tiddler-edit-frame"));
 }
 
+function resolveCodeMirror6Content(el) {
+	if(!el) {
+		return null;
+	}
+	if(el.classList && el.classList.contains("cm-content") && isContentEditableEl(el)) {
+		return el;
+	}
+	if(typeof el.closest === "function") {
+		var found = el.closest(".cm-content[contenteditable='true']");
+		if(found) {
+			return found;
+		}
+	}
+	return null;
+}
+
+function isCodeMirror6Element(el) {
+	if(!el) {
+		return false;
+	}
+	var host = getHostElement(el);
+	if(!host || typeof host.closest !== "function") {
+		return false;
+	}
+	if(!host.closest(".tc-tiddler-edit-frame")) {
+		return false;
+	}
+	var cmContent = resolveCodeMirror6Content(host);
+	if(!cmContent) {
+		return false;
+	}
+	return Boolean(typeof cmContent.closest === "function" && cmContent.closest(".tc-editor-codemirror6, .cm-editor"));
+}
+
 function isDraftEditorElement(el) {
 	if(!el || !el.tagName) {
 		return false;
+	}
+	if(isCodeMirror6Element(el)) {
+		return true;
 	}
 	var tag = el.tagName.toUpperCase();
 	if(tag === "IFRAME") {
@@ -209,7 +279,6 @@ function updateViewportMetrics(appShell, win, doc, wiki) {
 	var activeEl = d.activeElement || null;
 	var isDraftEditor = isDraftEditorElement(activeEl);
 	var isTextInput = isTextInputElement(activeEl) || isDraftEditor;
-	var inEditFrame = isInsideEditFrame(activeEl);
 
 	// Mode 1: iOS Safari / Chrome resizes-visual (layout viewport stays tall, visualViewport shrinks)
 	// Require an editable element to be focused so pinch-zoom or layout reflows do not false-trigger kbOpen.
@@ -218,22 +287,16 @@ function updateViewportMetrics(appShell, win, doc, wiki) {
 
 	// Mode 2: Android Chrome / WebView resizes-content (layout viewport shrinks with keyboard)
 	var contentShrink = Math.max(0, Math.round(baselineHeight - vvHeight));
-	var screenH = (wn.screen && wn.screen.height) ? wn.screen.height : 0;
-	var screenShrink = screenH > 0 ? Math.max(0, Math.round(screenH - vvHeight)) : 0;
-	var isContentShrink = !isVisualShrink && isTextInput && (
-		contentShrink >= KB_HEIGHT_THRESHOLD ||
-		screenShrink >= SCREEN_SHRINK_THRESHOLD
-	);
+	var isContentShrink = !isVisualShrink && isTextInput && contentShrink >= KB_HEIGHT_THRESHOLD;
 
 	var virtualKbOpen = isVisualShrink || isContentShrink;
 	var hasEditorBar = (typeof shell.querySelector === "function")
 		? Boolean(shell.querySelector(".mn-mobile-editor-bar"))
 		: true;
 	var kbEditing = isDraftEditor && isEditorBarEnabled(wiki) && hasEditorBar;
-	// Only hide .mn-mobile-bottombar (.mn-kb-open) when MobileEditorBar is actively replacing it,
-	// or when a virtual keyboard is open for a non-edit-frame input (e.g., Search sheet).
-	// Never leave edit mode (or view-mode textareas) with both MobileBar and MobileEditorBar hidden.
-	var kbOpen = kbEditing || (virtualKbOpen && isTextInput && !inEditFrame);
+	// Hide .mn-mobile-bottombar (.mn-kb-open) when MobileEditorBar is active OR whenever a virtual keyboard
+	// is open for any text input (including Title/Tags inside .tc-tiddler-edit-frame).
+	var kbOpen = kbEditing || (virtualKbOpen && isTextInput);
 
 	var vvhPx = Math.max(0, Math.round(vvHeight));
 	// In resizes-visual mode, offset bottom-anchored sheets by keyboard height.
@@ -250,6 +313,7 @@ function updateViewportMetrics(appShell, win, doc, wiki) {
 
 	toggleClassSafe(shell, "mn-kb-open", kbOpen);
 	toggleClassSafe(shell, "mn-kb-editing", kbEditing);
+	syncCodeMirror6ToolbarState(shell, kbEditing ? activeEl : null);
 
 	return {
 		kbOpen: kbOpen,
@@ -264,6 +328,16 @@ function updateViewportMetrics(appShell, win, doc, wiki) {
 
 function snapshotSelection(el) {
 	if(!isDraftEditorElement(el)) {
+		return;
+	}
+	if(isCodeMirror6Element(el)) {
+		var cmContent = resolveCodeMirror6Content(el) || el;
+		lastSelection = {
+			el: cmContent,
+			start: 0,
+			end: 0,
+			scrollTop: typeof cmContent.scrollTop === "number" ? cmContent.scrollTop : 0
+		};
 		return;
 	}
 	var target = el.tagName && el.tagName.toUpperCase() === "IFRAME" ? getIframeTextarea(el) : el;
@@ -375,20 +449,25 @@ function transformSelectedLines(value, start, end, lineFn) {
 	};
 }
 
-function applyEditOperation(value, selStart, selEnd, action) {
+function applyEditOperation(value, selStart, selEnd, action, mimeType) {
 	var text = typeof value === "string" ? value : "";
 	var start = Math.max(0, Math.min(text.length, typeof selStart === "number" ? selStart : 0));
 	var end = Math.max(start, Math.min(text.length, typeof selEnd === "number" ? selEnd : start));
+	var isMd = isMarkdownType(mimeType);
 
 	switch(action) {
 		case "link":
 			return wrapOrToggle(text, start, end, "[[", "]]");
 
 		case "bold":
-			return wrapOrToggle(text, start, end, "''", "''");
+			return isMd
+				? wrapOrToggle(text, start, end, "**", "**")
+				: wrapOrToggle(text, start, end, "''", "''");
 
 		case "italic":
-			return wrapOrToggle(text, start, end, "//", "//");
+			return isMd
+				? wrapOrToggle(text, start, end, "*", "*")
+				: wrapOrToggle(text, start, end, "//", "//");
 
 		case "code": {
 			var selected = text.slice(start, end);
@@ -400,6 +479,15 @@ function applyEditOperation(value, selStart, selEnd, action) {
 
 		case "checklist":
 			return transformSelectedLines(text, start, end, function(lines) {
+				if(isMd) {
+					var allMdChecked = lines.every(function(line) { return /^- \[[ xX]\] /.test(line); });
+					return lines.map(function(line) {
+						if(allMdChecked) {
+							return line.replace(/^- \[[ xX]\] /, "");
+						}
+						return /^- \[[ xX]\] /.test(line) ? line : "- [ ] " + line;
+					});
+				}
 				var allChecked = lines.every(function(line) { return /^\[[ xX]\] /.test(line); });
 				return lines.map(function(line) {
 					if(allChecked) {
@@ -411,6 +499,15 @@ function applyEditOperation(value, selStart, selEnd, action) {
 
 		case "bullet":
 			return transformSelectedLines(text, start, end, function(lines) {
+				if(isMd) {
+					var allMdBulleted = lines.every(function(line) { return /^- /.test(line); });
+					return lines.map(function(line) {
+						if(allMdBulleted) {
+							return line.replace(/^- /, "");
+						}
+						return /^- /.test(line) ? line : "- " + line;
+					});
+				}
 				var allBulleted = lines.every(function(line) { return /^\* /.test(line); });
 				return lines.map(function(line) {
 					if(allBulleted) {
@@ -423,6 +520,21 @@ function applyEditOperation(value, selStart, selEnd, action) {
 		case "heading":
 			return transformSelectedLines(text, start, end, function(lines) {
 				return lines.map(function(line) {
+					if(isMd) {
+						var mdMatch = line.match(/^(#{1,3})\s+/);
+						if(!mdMatch) {
+							return "# " + line;
+						}
+						var mdLevel = mdMatch[1].length;
+						var mdRest = line.slice(mdMatch[0].length);
+						if(mdLevel === 1) {
+							return "## " + mdRest;
+						}
+						if(mdLevel === 2) {
+							return "### " + mdRest;
+						}
+						return mdRest;
+					}
 					var match = line.match(/^(!{1,3})\s+/);
 					if(!match) {
 						return "! " + line;
@@ -442,7 +554,7 @@ function applyEditOperation(value, selStart, selEnd, action) {
 		case "indent":
 			return transformSelectedLines(text, start, end, function(lines) {
 				return lines.map(function(line) {
-					if(/^(\*+|#+)\s/.test(line)) {
+					if(!isMd && /^(\*+|#+)\s/.test(line)) {
 						return line.charAt(0) + line;
 					}
 					return "  " + line;
@@ -452,10 +564,10 @@ function applyEditOperation(value, selStart, selEnd, action) {
 		case "outdent":
 			return transformSelectedLines(text, start, end, function(lines) {
 				return lines.map(function(line) {
-					if(/^(\*\*+|##+)\s/.test(line)) {
+					if(!isMd && /^(\*\*+|##+)\s/.test(line)) {
 						return line.slice(1);
 					}
-					if(/^(\*|#)\s/.test(line)) {
+					if(!isMd && /^(\*|#)\s/.test(line)) {
 						return line.slice(2);
 					}
 					if(line.charAt(0) === "\t") {
@@ -506,18 +618,260 @@ function focusWithoutScroll(el) {
 	}
 }
 
+function buildEditTextOperationMessage(action, mimeType) {
+	var isMd = isMarkdownType(mimeType);
+	switch(action) {
+		case "bold":
+			return {
+				type: "tm-edit-text-operation",
+				param: "wrap-selection",
+				paramObject: { prefix: isMd ? "**" : "''", suffix: isMd ? "**" : "''", trimSelection: "yes" }
+			};
+		case "italic":
+			return {
+				type: "tm-edit-text-operation",
+				param: "wrap-selection",
+				paramObject: { prefix: isMd ? "*" : "//", suffix: isMd ? "*" : "//", trimSelection: "yes" }
+			};
+		case "code":
+			return {
+				type: "tm-edit-text-operation",
+				param: "wrap-selection",
+				paramObject: { prefix: "`", suffix: "`", trimSelection: "yes" }
+			};
+		case "link":
+			return {
+				type: "tm-edit-text-operation",
+				param: "wrap-selection",
+				paramObject: { prefix: "[[", suffix: "]]", trimSelection: "yes" }
+			};
+		case "bullet":
+			return {
+				type: "tm-edit-text-operation",
+				param: "prefix-lines",
+				paramObject: { character: isMd ? "-" : "*", count: "1" }
+			};
+		case "heading":
+			return {
+				type: "tm-edit-text-operation",
+				param: "prefix-lines",
+				paramObject: { character: isMd ? "#" : "!", count: "1" }
+			};
+		case "checklist":
+			return {
+				type: "tm-edit-text-operation",
+				param: "prefix-lines",
+				paramObject: { character: isMd ? "- [ ]" : "[ ]", count: "1" }
+			};
+		default:
+			return null;
+	}
+}
+
+function widgetContainsDomNode(widget, el) {
+	if(!widget || !el) {
+		return false;
+	}
+	if(widget.engine) {
+		var engNode = widget.engine.domNode || widget.engine.iframeNode || widget.engine.parentNode;
+		if(engNode && (engNode === el || (typeof engNode.contains === "function" && engNode.contains(el)))) {
+			return true;
+		}
+	}
+	if(Array.isArray(widget.domNodes)) {
+		for(var i = 0; i < widget.domNodes.length; i++) {
+			var dn = widget.domNodes[i];
+			if(dn && (dn === el || (typeof dn.contains === "function" && dn.contains(el)))) {
+				return true;
+			}
+		}
+	}
+	if(widget.parentDomNode && (widget.parentDomNode === el || (typeof widget.parentDomNode.contains === "function" && widget.parentDomNode.contains(el)))) {
+		if(widget.eventListeners && widget.eventListeners["tm-edit-text-operation"]) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function findEditorWidgetForElement(el, rootWidget) {
+	var root = rootWidget || (typeof $tw !== "undefined" ? $tw.rootWidget : null);
+	if(!root || !el) {
+		return null;
+	}
+	var editFrame = (typeof el.closest === "function") ? el.closest(".tc-tiddler-edit-frame") : null;
+	var editTitle = editFrame && typeof editFrame.getAttribute === "function"
+		? editFrame.getAttribute("data-tiddler-title")
+		: "";
+	var fallbackByTitle = null;
+
+	function walk(node) {
+		if(!node) {
+			return null;
+		}
+		var handlesOp = Boolean(
+			(node.eventListeners && node.eventListeners["tm-edit-text-operation"]) ||
+			typeof node.handleEditTextOperationMessage === "function"
+		);
+		if(handlesOp) {
+			if(widgetContainsDomNode(node, el)) {
+				return node;
+			}
+			if(!fallbackByTitle && editTitle && node.editTitle === editTitle && (!node.editField || node.editField === "text")) {
+				fallbackByTitle = node;
+			}
+		}
+		if(Array.isArray(node.children)) {
+			for(var i = 0; i < node.children.length; i++) {
+				var found = walk(node.children[i]);
+				if(found) {
+					return found;
+				}
+			}
+		}
+		return null;
+	}
+
+	return walk(root) || fallbackByTitle;
+}
+
+function syncCodeMirror6ToolbarState(shell, activeEl, rootWidget) {
+	if(!shell || typeof shell.querySelector !== "function") {
+		return;
+	}
+	var toolbar = shell.querySelector(".mn-mobile-editor-bar");
+	if(!toolbar || typeof toolbar.querySelectorAll !== "function") {
+		return;
+	}
+	var isCm6 = Boolean(activeEl && isCodeMirror6Element(activeEl));
+	var editorWidget = isCm6 ? findEditorWidgetForElement(activeEl, rootWidget) : null;
+	var ops = ["indent", "outdent"];
+	for(var i = 0; i < ops.length; i++) {
+		var opName = ops[i];
+		var btns = toolbar.querySelectorAll('[data-mn-ed-action="' + opName + '"]');
+		var supported = !isCm6 || Boolean(editorWidget && editorWidget.editorOperations && editorWidget.editorOperations[opName]);
+		for(var j = 0; j < btns.length; j++) {
+			var btn = btns[j];
+			if(!supported) {
+				if(typeof btn.setAttribute === "function") {
+					btn.setAttribute("aria-disabled", "true");
+					btn.setAttribute("data-mn-cm6-unsupported", "yes");
+				}
+			} else if(typeof btn.removeAttribute === "function") {
+				btn.removeAttribute("aria-disabled");
+				btn.removeAttribute("data-mn-cm6-unsupported");
+			}
+		}
+	}
+}
+
+function dispatchCodeMirror6Operation(el, action, doc, rootWidgetOverride, mimeType) {
+	if(!el || !action) {
+		return false;
+	}
+	var d = doc || (typeof document !== "undefined" ? document : null);
+	var target = resolveCodeMirror6Content(el) || el;
+	var editorWidget = findEditorWidgetForElement(target, rootWidgetOverride);
+
+	if(action === "undo") {
+		focusWithoutScroll(target);
+		if(editorWidget && editorWidget.engine && typeof editorWidget.engine.undo === "function") {
+			try {
+				editorWidget.engine.undo();
+				return true;
+			} catch(e) {
+				return false;
+			}
+		}
+		var targetDoc = (target && target.ownerDocument) || d;
+		if(targetDoc && typeof targetDoc.execCommand === "function") {
+			try {
+				return Boolean(targetDoc.execCommand("undo"));
+			} catch(e2) {
+				return false;
+			}
+		}
+		return false;
+	}
+
+	var resolvedMime = typeof mimeType === "string" ? mimeType : resolveDraftMimeType(target);
+	var msg = buildEditTextOperationMessage(action, resolvedMime);
+	if(!msg && (action === "indent" || action === "outdent")) {
+		if(editorWidget && editorWidget.editorOperations && editorWidget.editorOperations[action]) {
+			msg = {
+				type: "tm-edit-text-operation",
+				param: action,
+				paramObject: {}
+			};
+		} else {
+			return false;
+		}
+	}
+	if(!msg) {
+		return false;
+	}
+
+	focusWithoutScroll(target);
+	if(editorWidget) {
+		try {
+			if(typeof editorWidget.dispatchEvent === "function") {
+				editorWidget.dispatchEvent(msg);
+				return true;
+			}
+			if(typeof editorWidget.handleEditTextOperationMessage === "function") {
+				editorWidget.handleEditTextOperationMessage(msg);
+				return true;
+			}
+		} catch(e3) {
+			return false;
+		}
+	}
+
+	var fallbackRoot = rootWidgetOverride || (typeof $tw !== "undefined" ? $tw.rootWidget : null);
+	if(fallbackRoot && typeof fallbackRoot.dispatchEvent === "function" && (rootWidgetOverride || (fallbackRoot.eventListeners && fallbackRoot.eventListeners["tm-edit-text-operation"]))) {
+		try {
+			fallbackRoot.dispatchEvent(msg);
+			return true;
+		} catch(e4) {
+			return false;
+		}
+	}
+
+	if(typeof target.dispatchEvent === "function") {
+		try {
+			var CustomEventCtor = (target.ownerDocument && target.ownerDocument.defaultView && typeof target.ownerDocument.defaultView.CustomEvent === "function")
+				? target.ownerDocument.defaultView.CustomEvent
+				: (typeof CustomEvent === "function" ? CustomEvent : null);
+			if(CustomEventCtor) {
+				target.dispatchEvent(new CustomEventCtor("tm-edit-text-operation", { bubbles: true, cancelable: true, detail: msg }));
+				return true;
+			}
+		} catch(e5) {
+			return false;
+		}
+	}
+	return false;
+}
+
 function resolveTargetTextarea(doc) {
 	var d = doc || (typeof document !== "undefined" ? document : null);
 	if(!d) {
 		return null;
 	}
 	if(isDraftEditorElement(d.activeElement)) {
+		if(isCodeMirror6Element(d.activeElement)) {
+			return resolveCodeMirror6Content(d.activeElement) || d.activeElement;
+		}
 		return d.activeElement.tagName.toUpperCase() === "IFRAME"
 			? getIframeTextarea(d.activeElement)
 			: d.activeElement;
 	}
 	if(lastSelection.el && lastSelection.el.isConnected) {
 		return lastSelection.el;
+	}
+	var cm6 = d.querySelector(".mn-story-container .tc-tiddler-edit-frame .tc-editor-codemirror6 .cm-content[contenteditable='true']");
+	if(cm6) {
+		return cm6;
 	}
 	var direct = d.querySelector(".mn-story-container .tc-tiddler-edit-frame textarea.tc-edit-texteditor");
 	if(direct) {
@@ -527,7 +881,7 @@ function resolveTargetTextarea(doc) {
 	return iframe ? getIframeTextarea(iframe) : null;
 }
 
-function applyOperationToTextarea(el, action, doc) {
+function applyOperationToTextarea(el, action, doc, rootWidgetOverride, mimeTypeOverride) {
 	var d = doc || (typeof document !== "undefined" ? document : null);
 	if(!el) {
 		return false;
@@ -553,6 +907,14 @@ function applyOperationToTextarea(el, action, doc) {
 		}
 		updateViewportMetrics(null, null, d);
 		return true;
+	}
+
+	var resolvedMime = typeof mimeTypeOverride === "string"
+		? mimeTypeOverride
+		: resolveDraftMimeType(el);
+
+	if(isCodeMirror6Element(el)) {
+		return dispatchCodeMirror6Operation(el, action, d, rootWidgetOverride, resolvedMime);
 	}
 
 	if(action === "undo") {
@@ -598,7 +960,7 @@ function applyOperationToTextarea(el, action, doc) {
 	var end = useSnapshot ? lastSelection.end : (typeof el.selectionEnd === "number" ? el.selectionEnd : start);
 	var savedScrollTop = useSnapshot ? lastSelection.scrollTop : (typeof el.scrollTop === "number" ? el.scrollTop : 0);
 
-	var result = applyEditOperation(el.value, start, end, action);
+	var result = applyEditOperation(el.value, start, end, action, resolvedMime);
 	if(result.value === el.value && result.start === start && result.end === end) {
 		focusWithoutScroll(el);
 		return false;
@@ -650,23 +1012,56 @@ function triggerDraftSave(el, doc) {
 	return false;
 }
 
-function scheduleViewportUpdate() {
-	if(typeof window === "undefined") {
-		return;
-	}
-	if(rafId !== null) {
-		return;
-	}
-	var schedule = typeof window.requestAnimationFrame === "function"
-		? window.requestAnimationFrame
-		: function(fn) { return setTimeout(fn, 16); };
-	rafId = schedule(function() {
+function cancelScheduledUpdates() {
+	if(rafId !== null && typeof window !== "undefined" && typeof window.cancelAnimationFrame === "function") {
+		try {
+			window.cancelAnimationFrame(rafId);
+		} catch(e) {}
 		rafId = null;
+	}
+	if(rafTimerId !== null) {
+		clearTimeout(rafTimerId);
+		rafTimerId = null;
+	}
+	if(blurTimerId !== null) {
+		clearTimeout(blurTimerId);
+		blurTimerId = null;
+	}
+	if(popupClampRafId !== null && typeof window !== "undefined" && typeof window.cancelAnimationFrame === "function") {
+		try {
+			window.cancelAnimationFrame(popupClampRafId);
+		} catch(e2) {}
+		popupClampRafId = null;
+	}
+	if(popupClampTimerId !== null) {
+		clearTimeout(popupClampTimerId);
+		popupClampTimerId = null;
+	}
+}
+
+function scheduleViewportUpdate() {
+	if(typeof window === "undefined" || !isSlipstreamLayout()) {
+		return;
+	}
+	if(rafId !== null || rafTimerId !== null) {
+		return;
+	}
+	var run = function() {
+		rafId = null;
+		rafTimerId = null;
 		updateViewportMetrics();
-	});
+	};
+	if(typeof window.requestAnimationFrame === "function") {
+		rafId = window.requestAnimationFrame(run);
+	} else {
+		rafTimerId = setTimeout(run, 16);
+	}
 }
 
 function handleToolbarMouseDown(event) {
+	if(!isSlipstreamLayout()) {
+		return;
+	}
 	var target = event.target;
 	if(!target || typeof target.closest !== "function") {
 		return;
@@ -678,6 +1073,9 @@ function handleToolbarMouseDown(event) {
 }
 
 function handleToolbarPointerDown(event) {
+	if(!isSlipstreamLayout()) {
+		return;
+	}
 	var target = event.target;
 	if(!target || typeof target.closest !== "function") {
 		return;
@@ -691,6 +1089,9 @@ function handleToolbarPointerDown(event) {
 }
 
 function handleToolbarClick(event) {
+	if(!isSlipstreamLayout()) {
+		return;
+	}
 	var target = event.target;
 	if(!target || typeof target.closest !== "function") {
 		return;
@@ -718,10 +1119,14 @@ function handleToolbarClick(event) {
 	event.preventDefault();
 	event.stopPropagation();
 	var textarea = resolveTargetTextarea();
-	applyOperationToTextarea(textarea, action);
+	var draftMime = resolveDraftMimeType(textarea);
+	applyOperationToTextarea(textarea, action, document, undefined, draftMime);
 }
 
 function handleFocusIn(event) {
+	if(!isSlipstreamLayout()) {
+		return;
+	}
 	if(blurTimerId) {
 		clearTimeout(blurTimerId);
 		blurTimerId = null;
@@ -733,6 +1138,9 @@ function handleFocusIn(event) {
 }
 
 function handleFocusOut() {
+	if(!isSlipstreamLayout()) {
+		return;
+	}
 	if(blurTimerId) {
 		clearTimeout(blurTimerId);
 	}
@@ -744,12 +1152,36 @@ function handleFocusOut() {
 }
 
 function handleSelectionTrack() {
+	if(!isSlipstreamLayout()) {
+		return;
+	}
 	if(typeof document !== "undefined" && isDraftEditorElement(document.activeElement)) {
 		snapshotSelection(document.activeElement);
 	}
 }
 
-function attachIframeListeners(doc) {
+function detachIframeListeners() {
+	for(var i = 0; i < attachedIframeDocs.length; i++) {
+		var idoc = attachedIframeDocs[i];
+		try {
+			if(idoc && typeof idoc.removeEventListener === "function") {
+				idoc.removeEventListener("focusin", handleFocusIn, true);
+				idoc.removeEventListener("focusout", handleFocusOut, true);
+				idoc.removeEventListener("selectionchange", handleSelectionTrack, false);
+				idoc.removeEventListener("keyup", handleSelectionTrack, true);
+			}
+			if(boundIframeDocs && typeof boundIframeDocs.delete === "function") {
+				boundIframeDocs.delete(idoc);
+			}
+		} catch(e) {}
+	}
+	attachedIframeDocs = [];
+}
+
+function attachIframeListeners(doc, wiki) {
+	if(!isSlipstreamLayout(wiki)) {
+		return;
+	}
 	var d = doc || (typeof document !== "undefined" ? document : null);
 	if(!d || typeof d.querySelectorAll !== "function") {
 		return;
@@ -763,6 +1195,7 @@ function attachIframeListeners(doc) {
 				if(boundIframeDocs) {
 					boundIframeDocs.add(idoc);
 				}
+				attachedIframeDocs.push(idoc);
 				idoc.addEventListener("focusin", handleFocusIn, true);
 				idoc.addEventListener("focusout", handleFocusOut, true);
 				idoc.addEventListener("selectionchange", handleSelectionTrack, false);
@@ -776,7 +1209,10 @@ function attachIframeListeners(doc) {
 				iframe.dataset.mnKbBound = "yes";
 			}
 			iframe.addEventListener("load", function() {
-				attachIframeListeners(d);
+				if(!isSlipstreamLayout(wiki)) {
+					return;
+				}
+				attachIframeListeners(d, wiki);
 				scheduleViewportUpdate();
 			});
 		}
@@ -876,22 +1312,36 @@ function clampMobilePopups(doc, win, wiki) {
 }
 
 function schedulePopupClamp() {
-	if(typeof window === "undefined") {
+	if(typeof window === "undefined" || !isSlipstreamLayout()) {
 		return;
 	}
-	if(popupClampRafId !== null) {
+	if(popupClampRafId !== null || popupClampTimerId !== null) {
 		return;
 	}
-	var schedule = typeof window.requestAnimationFrame === "function"
-		? window.requestAnimationFrame
-		: function(fn) { return setTimeout(fn, 16); };
-	popupClampRafId = schedule(function() {
+	var run = function() {
 		popupClampRafId = null;
+		popupClampTimerId = null;
 		clampMobilePopups();
-	});
+	};
+	if(typeof window.requestAnimationFrame === "function") {
+		popupClampRafId = window.requestAnimationFrame(run);
+	} else {
+		popupClampTimerId = setTimeout(run, 16);
+	}
 }
 
-function attachListeners() {
+function handleWindowResize() {
+	scheduleViewportUpdate();
+	schedulePopupClamp();
+}
+
+function handleOrientationChange() {
+	resetBaseline();
+	scheduleViewportUpdate();
+	schedulePopupClamp();
+}
+
+function attachListeners(wikiOverride) {
 	if(listenersAttached || typeof document === "undefined" || typeof window === "undefined") {
 		return;
 	}
@@ -906,64 +1356,111 @@ function attachListeners() {
 	document.addEventListener("selectionchange", handleSelectionTrack, false);
 	document.addEventListener("keyup", handleSelectionTrack, true);
 
-	window.addEventListener("resize", function() {
-		scheduleViewportUpdate();
-		schedulePopupClamp();
-	}, { passive: true });
-	window.addEventListener("orientationchange", function() {
-		resetBaseline();
-		scheduleViewportUpdate();
-		schedulePopupClamp();
-	}, { passive: true });
+	window.addEventListener("resize", handleWindowResize, { passive: true });
+	window.addEventListener("orientationchange", handleOrientationChange, { passive: true });
 
 	if(window.visualViewport) {
 		window.visualViewport.addEventListener("resize", scheduleViewportUpdate);
 		window.visualViewport.addEventListener("scroll", scheduleViewportUpdate);
 	}
+
+	var w = wikiOverride || (typeof $tw !== "undefined" ? $tw.wiki : null);
+	if(w && typeof w.addEventListener === "function") {
+		boundWiki = w;
+		wikiChangeListener = function(changes) {
+			if(!changes || !isSlipstreamLayout(w)) {
+				return;
+			}
+			if(
+				changes["$:/layout"] ||
+				changes["$:/config/slipstream/mobile-breakpoint"] ||
+				changes["$:/config/slipstream/mobile-editor-bar"] ||
+				changes["$:/StoryList"] ||
+				changes["$:/HistoryList"]
+			) {
+				attachIframeListeners(document, w);
+				scheduleViewportUpdate();
+			}
+			// Clamp any newly revealed popup/dropdown on mobile (e.g., $:/state/popup/* changes)
+			for(var title in changes) {
+				if(Object.prototype.hasOwnProperty.call(changes, title) && title.indexOf("$:/state/popup/") === 0) {
+					schedulePopupClamp();
+					break;
+				}
+			}
+		};
+		w.addEventListener("change", wikiChangeListener);
+	}
+
+	attachIframeListeners(document, w);
+	scheduleViewportUpdate();
+	schedulePopupClamp();
+}
+
+function detachListeners() {
+	if(listenersAttached && typeof document !== "undefined" && typeof window !== "undefined") {
+		document.removeEventListener("mousedown", handleToolbarMouseDown, true);
+		document.removeEventListener("pointerdown", handleToolbarPointerDown, true);
+		document.removeEventListener("click", handleToolbarClick, false);
+		document.removeEventListener("click", schedulePopupClamp, false);
+		document.removeEventListener("focusin", handleFocusIn, true);
+		document.removeEventListener("focusout", handleFocusOut, true);
+		document.removeEventListener("selectionchange", handleSelectionTrack, false);
+		document.removeEventListener("keyup", handleSelectionTrack, true);
+
+		window.removeEventListener("resize", handleWindowResize);
+		window.removeEventListener("orientationchange", handleOrientationChange);
+
+		if(window.visualViewport) {
+			window.visualViewport.removeEventListener("resize", scheduleViewportUpdate);
+			window.visualViewport.removeEventListener("scroll", scheduleViewportUpdate);
+		}
+	}
+	if(wikiChangeListener && boundWiki && typeof boundWiki.removeEventListener === "function") {
+		boundWiki.removeEventListener("change", wikiChangeListener);
+	}
+	wikiChangeListener = null;
+	boundWiki = null;
+	listenersAttached = false;
+	detachIframeListeners();
+	cancelScheduledUpdates();
+	resetBaseline();
+	if(typeof document !== "undefined") {
+		clearViewportState(document.querySelector(".mn-app-shell"));
+	}
 }
 
 exports.isSlipstreamLayout = isSlipstreamLayout;
 exports.isMobileViewport = isMobileViewport;
+exports.isMarkdownType = isMarkdownType;
+exports.resolveDraftMimeType = resolveDraftMimeType;
 exports.isTextInputElement = isTextInputElement;
+exports.isCodeMirror6Element = isCodeMirror6Element;
 exports.isDraftEditorElement = isDraftEditorElement;
 exports.updateViewportMetrics = updateViewportMetrics;
 exports.clearViewportState = clearViewportState;
 exports.resetBaseline = resetBaseline;
 exports.applyEditOperation = applyEditOperation;
+exports.buildEditTextOperationMessage = buildEditTextOperationMessage;
+exports.findEditorWidgetForElement = findEditorWidgetForElement;
+exports.dispatchCodeMirror6Operation = dispatchCodeMirror6Operation;
+exports.resolveTargetTextarea = resolveTargetTextarea;
 exports.applyOperationToTextarea = applyOperationToTextarea;
 exports.triggerDraftSave = triggerDraftSave;
 exports.clampMobilePopups = clampMobilePopups;
+exports.attachListeners = attachListeners;
+exports.detachListeners = detachListeners;
+exports.attach = attachListeners;
+exports.detach = detachListeners;
 
 exports.startup = function() {
 	if(!$tw.browser || typeof document === "undefined" || typeof window === "undefined") {
 		return;
 	}
-
-	attachListeners();
-	attachIframeListeners();
-
-	$tw.wiki.addEventListener("change", function(changes) {
-		if(
-			changes["$:/layout"] ||
-			changes["$:/config/slipstream/mobile-breakpoint"] ||
-			changes["$:/config/slipstream/mobile-editor-bar"] ||
-			changes["$:/StoryList"] ||
-			changes["$:/HistoryList"]
-		) {
-			attachIframeListeners();
-			scheduleViewportUpdate();
-		}
-		// Clamp any newly revealed popup/dropdown on mobile (e.g., $:/state/popup/* changes)
-		for(var title in changes) {
-			if(Object.prototype.hasOwnProperty.call(changes, title) && title.indexOf("$:/state/popup/") === 0) {
-				schedulePopupClamp();
-				break;
-			}
-		}
-	});
-
-	scheduleViewportUpdate();
-	schedulePopupClamp();
+	runtime.onLayoutLifecycle({
+		attach: function() { attachListeners($tw.wiki); },
+		detach: function() { detachListeners(); }
+	}, $tw.wiki);
 };
 
 })();

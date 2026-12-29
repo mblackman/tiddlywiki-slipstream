@@ -28,3 +28,7 @@ demo/tiddlers/$__temp_*
 demo/tiddlers/$__state_*
 demo/tiddlers/$__info_*
 demo/tiddlers/$__Import.tid
+
+# Playwright / E2E
+test-results/
+playwright-report/

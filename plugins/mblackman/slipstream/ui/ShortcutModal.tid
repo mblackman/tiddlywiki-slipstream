@@ -4,11 +4,65 @@ type: text/vnd.tiddlywiki
 \whitespace trim
 \import [[$:/plugins/mblackman/slipstream/widgets/ui-primitives]]
 
-\procedure close-shortcut-modal()
-<$action-setfield $tiddler="$:/state/slipstream/shortcut-modal" text="no" $timestamp="no"/>
+\function .is-mac() [{$:/info/browser/is/mac}match[yes]then[yes]else[no]]
+\procedure ch-openbracket() [
+\procedure ch-closebracket() ]
+\procedure ch-backslash() \
+\procedure ch-slash() /
+\procedure re-key-sep() [-+]
+
+\function .shortcut-raw(name)
+[.is-mac[]match[yes]then[$:/config/shortcuts-mac/]addsuffix<name>get[text]trim[]!is[blank]]
+~[.is-mac[]match[no]then[$:/config/shortcuts-not-mac/]addsuffix<name>get[text]trim[]!is[blank]]
+~[[$:/config/shortcuts/]addsuffix<name>get[text]trim[]!is[blank]]
 \end
 
-<%if [{$:/state/slipstream/shortcut-modal}match[yes]] %>
+\function .format-key-token(tok)
+[<tok>lowercase[]regexp[^(meta|cmd)$]then<.is-mac>match[yes]then[⌘]]
+~[<tok>lowercase[]regexp[^(meta|cmd)$]then[Meta]]
+~[<tok>lowercase[]match[ctrl]then[Ctrl]]
+~[<tok>lowercase[]match[shift]then[Shift]]
+~[<tok>lowercase[]match[alt]then[Alt]]
+~[<tok>lowercase[]match[backslash]then<ch-backslash>]
+~[<tok>lowercase[]match[openbracket]then<ch-openbracket>]
+~[<tok>lowercase[]match[closebracket]then<ch-closebracket>]
+~[<tok>lowercase[]match[slash]then<ch-slash>]
+~[<tok>lowercase[]match[enter]then[Enter]]
+~[<tok>lowercase[]match[escape]then[Esc]]
+~[<tok>lowercase[]match[left]then[Left]]
+~[<tok>lowercase[]match[right]then[Right]]
+~[<tok>lowercase[]match[up]then[Up]]
+~[<tok>lowercase[]match[down]then[Down]]
+~[<tok>length[]compare:number:eq[1]then<tok>uppercase[]]
+~[<tok>]
+\end
+
+\procedure ss-shortcut-keys(name, fallback:"")
+<$let raw={{{ [.shortcut-raw<name>] ~[<fallback>] }}}>
+	<$list filter="[<raw>split[ ]trim[]!is[blank]]" variable="combo" counter="comboIdx">
+		<%if [<comboIdx>compare:number:gt[1]] %>&#32;/&#32;<%endif%>
+		<%if [<combo>lowercase[]match[shift-slash]] [<combo>lowercase[]match[shift+slash]] %>
+			<kbd>?</kbd>
+		<%else%>
+			<$list filter="[<combo>splitregexp<re-key-sep>trim[]!is[blank]]" variable="keyTok" counter="tokIdx">
+				<%if [<tokIdx>compare:number:gt[1]] %>&#32;+&#32;<%endif%>
+				<kbd><$text text={{{ [.format-key-token<keyTok>] }}}/></kbd>
+			</$list>
+		<%endif%>
+	</$list>
+</$let>
+\end
+
+\procedure close-shortcut-modal()
+<$action-setfield $tiddler="$:/temp/slipstream/shortcut-modal" text="no" $timestamp="no"/>
+\end
+
+\procedure open-shortcut-settings()
+<$action-setfield $tiddler="$:/temp/slipstream/shortcut-modal" text="no" $timestamp="no"/>
+<$action-navigate $to="$:/core/ui/ControlPanel/KeyboardShortcuts"/>
+\end
+
+<%if [{$:/temp/slipstream/shortcut-modal}match[yes]] %>
 	<$keyboard key="escape" actions=<<close-shortcut-modal>> class="mn-keyboard-contents">
 		<$button
 			actions=<<close-shortcut-modal>>
@@ -21,6 +75,7 @@ type: text/vnd.tiddlywiki
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby="mn-shortcut-modal-title"
+			tabindex="-1"
 		>
 			<header class="mn-shortcut-modal-header">
 				<h2 id="mn-shortcut-modal-title" class="mn-shortcut-modal-title">Keyboard Shortcuts</h2>
@@ -36,73 +91,128 @@ type: text/vnd.tiddlywiki
 
 			<div class="mn-shortcut-modal-body">
 				<section class="mn-shortcut-group" aria-label="Search and commands">
-					<h3 class="mn-shortcut-group-heading">Search &amp; Commands</h3>
+					<h3 class="mn-shortcut-group-heading">Search&#32;&amp;&#32;Commands</h3>
 					<dl class="mn-shortcut-list">
 						<div class="mn-shortcut-row">
-							<dt class="mn-shortcut-desc">Quick Switcher &amp; Search</dt>
-							<dd class="mn-shortcut-keys"><kbd>Cmd/Ctrl</kbd> + <kbd>K</kbd></dd>
+							<dt class="mn-shortcut-desc">Quick Switcher&#32;&amp;&#32;Search</dt>
+							<dd class="mn-shortcut-keys"><$transclude $variable="ss-shortcut-keys" name="slipstream-quick-switcher" fallback="ctrl-K"/></dd>
 						</div>
 						<div class="mn-shortcut-row">
 							<dt class="mn-shortcut-desc">Open Command Palette</dt>
-							<dd class="mn-shortcut-keys"><kbd>Cmd/Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd></dd>
+							<dd class="mn-shortcut-keys"><$transclude $variable="ss-shortcut-keys" name="slipstream-command-palette" fallback="ctrl-shift-P"/></dd>
 						</div>
 						<div class="mn-shortcut-row">
 							<dt class="mn-shortcut-desc">Focus Global Search</dt>
-							<dd class="mn-shortcut-keys"><kbd>Cmd/Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd></dd>
+							<dd class="mn-shortcut-keys"><$transclude $variable="ss-shortcut-keys" name="slipstream-quick-switcher-focus" fallback="ctrl-shift-F"/></dd>
 						</div>
 					</dl>
 				</section>
 
 				<section class="mn-shortcut-group" aria-label="Workspace and focus">
-					<h3 class="mn-shortcut-group-heading">Workspace &amp; Focus</h3>
+					<h3 class="mn-shortcut-group-heading">Workspace&#32;&amp;&#32;Focus</h3>
 					<dl class="mn-shortcut-list">
 						<div class="mn-shortcut-row">
 							<dt class="mn-shortcut-desc">Toggle Left Navigation Rail</dt>
-							<dd class="mn-shortcut-keys"><kbd>Cmd/Ctrl</kbd> + <kbd>\</kbd></dd>
+							<dd class="mn-shortcut-keys"><$transclude $variable="ss-shortcut-keys" name="slipstream-toggle-left" fallback="ctrl-backslash"/></dd>
 						</div>
 						<div class="mn-shortcut-row">
 							<dt class="mn-shortcut-desc">Toggle Right Context Inspector</dt>
-							<dd class="mn-shortcut-keys"><kbd>Cmd/Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>\</kbd></dd>
+							<dd class="mn-shortcut-keys"><$transclude $variable="ss-shortcut-keys" name="slipstream-toggle-right" fallback="ctrl-shift-backslash"/></dd>
 						</div>
 						<div class="mn-shortcut-row">
 							<dt class="mn-shortcut-desc">Toggle Split View</dt>
-							<dd class="mn-shortcut-keys"><kbd>Alt</kbd> + <kbd>\</kbd></dd>
+							<dd class="mn-shortcut-keys"><$transclude $variable="ss-shortcut-keys" name="slipstream-toggle-split" fallback="alt-backslash"/></dd>
+						</div>
+						<div class="mn-shortcut-row">
+							<dt class="mn-shortcut-desc">Switch Focus Between Split Panes</dt>
+							<dd class="mn-shortcut-keys"><$transclude $variable="ss-shortcut-keys" name="slipstream-switch-split-pane" fallback="alt-shift-backslash"/></dd>
 						</div>
 						<div class="mn-shortcut-row">
 							<dt class="mn-shortcut-desc">Toggle Zen / Focus Mode</dt>
-							<dd class="mn-shortcut-keys"><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd></dd>
+							<dd class="mn-shortcut-keys"><$transclude $variable="ss-shortcut-keys" name="slipstream-toggle-zen" fallback="alt-shift-F"/></dd>
 						</div>
 						<div class="mn-shortcut-row">
 							<dt class="mn-shortcut-desc">Toggle Wide Layout on Current Note</dt>
-							<dd class="mn-shortcut-keys"><kbd>Alt</kbd> + <kbd>W</kbd></dd>
+							<dd class="mn-shortcut-keys"><$transclude $variable="ss-shortcut-keys" name="slipstream-toggle-wide" fallback="alt-W"/></dd>
 						</div>
 						<div class="mn-shortcut-row">
 							<dt class="mn-shortcut-desc">Toggle Keyboard Shortcuts</dt>
-							<dd class="mn-shortcut-keys"><kbd>?</kbd></dd>
+							<dd class="mn-shortcut-keys"><$transclude $variable="ss-shortcut-keys" name="slipstream-open-shortcuts" fallback="shift-slash"/></dd>
+						</div>
+					</dl>
+				</section>
+
+				<section class="mn-shortcut-group" aria-label="Notes and editing">
+					<h3 class="mn-shortcut-group-heading">Notes&#32;&amp;&#32;Editing</h3>
+					<dl class="mn-shortcut-list">
+						<div class="mn-shortcut-row">
+							<dt class="mn-shortcut-desc">Edit Active Note</dt>
+							<dd class="mn-shortcut-keys"><$transclude $variable="ss-shortcut-keys" name="slipstream-edit-active" fallback="E"/></dd>
+						</div>
+						<div class="mn-shortcut-row">
+							<dt class="mn-shortcut-desc">Save Active Draft</dt>
+							<dd class="mn-shortcut-keys">
+								<%if [.is-mac[]match[yes]] %>
+									<$transclude $variable="ss-shortcut-keys" name="slipstream-save-draft-mac" fallback="meta-Enter"/>&#32;/&#32;<kbd>Ctrl</kbd>&#32;+&#32;<kbd>Enter</kbd>
+								<%else%>
+									<kbd>Ctrl</kbd>&#32;+&#32;<kbd>Enter</kbd>
+								<%endif%>
+							</dd>
+						</div>
+						<div class="mn-shortcut-row">
+							<dt class="mn-shortcut-desc">Pin or Unpin Active Note</dt>
+							<dd class="mn-shortcut-keys"><$transclude $variable="ss-shortcut-keys" name="slipstream-pin-active" fallback="alt-shift-P"/></dd>
+						</div>
+						<div class="mn-shortcut-row">
+							<dt class="mn-shortcut-desc">Close Active Note</dt>
+							<dd class="mn-shortcut-keys"><$transclude $variable="ss-shortcut-keys" name="slipstream-close-active" fallback="alt-shift-W"/></dd>
+						</div>
+						<div class="mn-shortcut-row">
+							<dt class="mn-shortcut-desc">Reopen Last Closed Note</dt>
+							<dd class="mn-shortcut-keys"><$transclude $variable="ss-shortcut-keys" name="slipstream-reopen-closed" fallback="alt-shift-T"/></dd>
+						</div>
+						<div class="mn-shortcut-row">
+							<dt class="mn-shortcut-desc">Save Wiki</dt>
+							<dd class="mn-shortcut-keys"><$transclude $variable="ss-shortcut-keys" name="save-wiki" fallback="ctrl-S"/></dd>
+						</div>
+						<div class="mn-shortcut-row">
+							<dt class="mn-shortcut-desc">Switch Page Layout</dt>
+							<dd class="mn-shortcut-keys"><$transclude $variable="ss-shortcut-keys" name="layout-switcher" fallback="ctrl-shift-L"/></dd>
 						</div>
 					</dl>
 				</section>
 
 				<section class="mn-shortcut-group" aria-label="Navigation and history">
-					<h3 class="mn-shortcut-group-heading">Navigation &amp; History</h3>
+					<h3 class="mn-shortcut-group-heading">Navigation&#32;&amp;&#32;History</h3>
 					<dl class="mn-shortcut-list">
 						<div class="mn-shortcut-row">
 							<dt class="mn-shortcut-desc">Navigate Back in History</dt>
-							<dd class="mn-shortcut-keys"><kbd>Alt</kbd> + <kbd>Left</kbd></dd>
+							<dd class="mn-shortcut-keys"><$transclude $variable="ss-shortcut-keys" name="slipstream-nav-back" fallback="alt-Left"/></dd>
 						</div>
 						<div class="mn-shortcut-row">
 							<dt class="mn-shortcut-desc">Navigate Forward in History</dt>
-							<dd class="mn-shortcut-keys"><kbd>Alt</kbd> + <kbd>Right</kbd></dd>
+							<dd class="mn-shortcut-keys"><$transclude $variable="ss-shortcut-keys" name="slipstream-nav-forward" fallback="alt-Right"/></dd>
+						</div>
+						<div class="mn-shortcut-row">
+							<dt class="mn-shortcut-desc">Previous Open Note</dt>
+							<dd class="mn-shortcut-keys"><$transclude $variable="ss-shortcut-keys" name="slipstream-prev-note" fallback="alt-openbracket"/></dd>
+						</div>
+						<div class="mn-shortcut-row">
+							<dt class="mn-shortcut-desc">Next Open Note</dt>
+							<dd class="mn-shortcut-keys"><$transclude $variable="ss-shortcut-keys" name="slipstream-next-note" fallback="alt-closebracket"/></dd>
 						</div>
 						<div class="mn-shortcut-row">
 							<dt class="mn-shortcut-desc">Jump to Open Story Note 1 to 9</dt>
-							<dd class="mn-shortcut-keys"><kbd>Alt</kbd> + <kbd>1</kbd>..<kbd>9</kbd></dd>
+							<dd class="mn-shortcut-keys"><kbd>Alt</kbd>&#32;+&#32;<kbd>1</kbd>..<kbd>9</kbd></dd>
 						</div>
 						<div class="mn-shortcut-row">
-							<dt class="mn-shortcut-desc">Dismiss Dialog or Exit Zen Mode</dt>
+							<dt class="mn-shortcut-desc">Cancel Edit, Dismiss Overlay, or Exit Zen Mode</dt>
 							<dd class="mn-shortcut-keys"><kbd>Esc</kbd></dd>
 						</div>
 					</dl>
+					<%if [.is-mac[]match[yes]] %>
+						<p class="mn-prop-label" style="margin:0.5rem 0 0;font-size:0.76rem;">Note: Some macOS browsers reserve <kbd>⌘</kbd>+<kbd>[</kbd> / <kbd>⌘</kbd>+<kbd>]</kbd> for browser history. <kbd>Alt</kbd>+<kbd>Left</kbd> / <kbd>Alt</kbd>+<kbd>Right</kbd> always navigate note history.</p>
+					<%endif%>
 				</section>
 
 				<%if [all[shadows+tiddlers]tag[$:/tags/Slipstream/Command]!has[draft.of]has[shortcut]limit[1]] %>
@@ -127,6 +237,13 @@ type: text/vnd.tiddlywiki
 						</dl>
 					</section>
 				<%endif%>
+
+				<div class="mn-shortcut-modal-footer" style="margin-top:0.75rem;padding-top:0.75rem;border-top:1px solid var(--mn-border-subtle);display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
+					<span class="mn-prop-label" style="font-size:0.78rem;">All Slipstream shortcuts can be rebound in TiddlyWiki Control Panel.</span>
+					<$button actions=<<open-shortcut-settings>> class="mn-pill-btn mn-shortcut-customize-btn">
+						Customize in Control Panel
+					</$button>
+				</div>
 			</div>
 		</div>
 	</$keyboard>

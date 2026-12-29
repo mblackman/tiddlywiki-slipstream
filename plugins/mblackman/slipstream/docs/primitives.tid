@@ -50,13 +50,13 @@ Creates a CSS Grid container that automatically wraps child elements based on av
 !! Live Example
 
 <$ss.grid min="200px">
-  <$ss.card title="Column 1" badge="Alpha" accent="#3b82f6">
+  <$ss.card title="Column 1" badge="Alpha" accent="var(--suite-status-info-accent)">
     <p>Auto-fits to container width.</p>
   </$ss.card>
-  <$ss.card title="Column 2" badge="Beta" accent="#10b981">
+  <$ss.card title="Column 2" badge="Beta" accent="var(--suite-status-success-accent)">
     <p>Maintains consistent gap spacing.</p>
   </$ss.card>
-  <$ss.card title="Column 3" badge="Gamma" accent="#f59e0b">
+  <$ss.card title="Column 3" badge="Gamma" accent="var(--suite-status-warning-accent)">
     <p>Wraps cleanly on mobile.</p>
   </$ss.card>
 </$ss.grid>
@@ -65,7 +65,7 @@ Creates a CSS Grid container that automatically wraps child elements based on av
 
 ```wikitext
 <$ss.grid min="200px">
-  <$ss.card title="Column 1" badge="Alpha" accent="#3b82f6">
+  <$ss.card title="Column 1" badge="Alpha" accent="var(--suite-status-info-accent)">
     <p>Auto-fits to container width.</p>
   </$ss.card>
   ...
@@ -85,12 +85,12 @@ An elevated container card with rounded corners, subtle border, optional accent 
 | `tiddler` | string | `""` | Explicit tiddler whose caption/title is rendered as the header link |
 | `badge` | string | `""` | Text shown in upper-right pill badge |
 | `variant` | string | `""` | Optional visual variant class suffix (`mn-card--<variant>`) |
-| `accent` | string | `""` | CSS color for accent border (e.g. `var(--tpc-primary)`) |
+| `accent` | string | `""` | CSS color for accent border (e.g. `var(--suite-accent)`) |
 | `header` | string | `"auto"` | Header resolution mode: `"auto"`, `"none"`, or `"current"` |
 
 !! Live Example
 
-<$ss.card title="Interactive Content Card" subtitle="Supports explicit headers, badges, and nested widgets" badge="Featured" accent="var(--tpc-primary)">
+<$ss.card title="Interactive Content Card" subtitle="Supports explicit headers, badges, and nested widgets" badge="Featured" accent="var(--suite-accent)">
   <p>Cards accept any valid wikitext, including links, lists, or custom widgets.</p>
   <$ss.progress value="85" total="100" label="Resource Health"/>
 </$ss.card>
@@ -102,7 +102,7 @@ An elevated container card with rounded corners, subtle border, optional accent 
   title="Interactive Content Card"
   subtitle="Supports explicit headers, badges, and nested widgets"
   badge="Featured"
-  accent="var(--tpc-primary)"
+  accent="var(--suite-accent)"
 >
   <p>Cards accept any valid wikitext, including links, lists, or custom widgets.</p>
   <$ss.progress value="85" total="100" label="Resource Health"/>
@@ -111,9 +111,9 @@ An elevated container card with rounded corners, subtle border, optional accent 
 
 ---
 
-! 4. Typed Property Pill (`<$ss.prop-pill>`)
+! 4. Typed Property Pill (`<$ss.prop-pill>`) & Typed Input (`<$ss.prop-input>`)
 
-A two-segment key/value chip supporting typed renderers (`status`, `select`, `date`, `checkbox`, `links`, `tags`, `text`). Used automatically by `ObjectPropertyHeader` beneath tiddler titles (configurable via `$:/config/slipstream/field-types/<field>` and `$:/config/slipstream/field-options/<field>`), or inline anywhere in your notes.
+A two-segment key/value chip supporting typed renderers (`status`, `select`, `date`, `checkbox`, `links`, `tags`, `text`). Used automatically by `ObjectPropertyHeader` in `pills` mode (configurable via `$:/config/slipstream/field-types/<field>` and `$:/config/slipstream/field-options/<field>`), or inline anywhere in your notes. For structured forms, `ObjectPropertyHeader` `drawer` mode and the Right Inspector Fields tab share the `<$ss.prop-input>` procedure supporting `status`, `select`, `date`, `checkbox`, `links`, `tags`, `url` (with clickable `https://` link), `number` (`tabular-nums`), and `text`, automatically rendering read-only displays when `$:/status/IsReadOnly` is `yes`.
 
 | !Attribute | !Type | !Default | !Description |
 | `name` / `label` | string | `field` | Display label for the property key |
@@ -133,7 +133,7 @@ In `"auto"` mode, `$ss.prop-pill` checks `$:/config/slipstream/field-types/<fiel
   <$ss.prop-pill name="Version" value="1.0.0"/>
   <$ss.prop-pill name="Due" value="2026-12-01" type="date"/>
   <$ss.prop-pill name="Topics" value="layout widgets a11y" type="tags"/>
-  <$ss.prop-pill name="Related" value="[[$:/plugins/mblackman/slipstream/docs/index]]" type="links"/>
+  <$ss.prop-pill name="Related" value="[[$:/plugins/mblackman/slipstream/docs]]" type="links"/>
 </div>
 
 !! Wikitext Syntax
@@ -280,18 +280,18 @@ Responsive KPI cards with `tabular-nums`, optional trend indicators (`up`, `down
 !! Live Example
 
 <$ss.stat-row>
-  <$ss.stat label="Active Primitives" value="9" delta="+4 in v2" trend="up" variant="accent"/>
+  <$ss.stat label="Active Primitives" value="10" delta="+1 embed" trend="up" variant="accent"/>
   <$ss.stat label="Zero-Bleed Rules" value="100%" delta="OKLab" trend="flat" variant="success"/>
   <$ss.stat label="Inline JS Required" value="0 KB" delta="Pure TW 5.4" trend="down"/>
-  <$ss.stat label="Documentation" value="Guide" delta="Open Index" to="$:/plugins/mblackman/slipstream/docs/index"/>
+  <$ss.stat label="Documentation" value="Guide" delta="Open Index" to="$:/plugins/mblackman/slipstream/docs"/>
 </$ss.stat-row>
 
 !! Wikitext Syntax
 
 ```wikitext
 <$ss.stat-row min="150px">
-  <$ss.stat label="Active Primitives" value="9" delta="+4 in v2" trend="up"/>
-  <$ss.stat label="Documentation" value="Guide" to="$:/plugins/mblackman/slipstream/docs/index"/>
+  <$ss.stat label="Active Primitives" value="10" delta="+1 embed" trend="up"/>
+  <$ss.stat label="Documentation" value="Guide" to="$:/plugins/mblackman/slipstream/docs"/>
 </$ss.stat-row>
 ```
 
@@ -317,4 +317,37 @@ A clean, accessible segmented tab strip (`role="tablist"`, `role="tab"`, `role="
 
 <!-- Or driven by a TiddlyWiki filter -->
 <$ss.tabs tabs="[tag[DashboardTab]sort[order]]"/>
+```
+
+---
+
+! 10. Styled Transclusion Embed (`<$ss.embed>`)
+
+Frames an embedded tiddler with an accent left border, source title link, relative modified date, desktop "Open in Split" action, optional `<details>` collapsibility, missing-note state, and automatic circular-embed protection (`tv-ss-embed-stack`). Headings inside `<$ss.embed>` are automatically excluded from document outline scrollspy, and its portable CSS works even when you switch to another layout.
+
+| !Attribute | !Type | !Default | !Description |
+| `tiddler` | string | `<<currentTiddler>>` | Title of the tiddler to transclude |
+| `mode` | string | `"card"` | Visual style modifier suffix (`mn-embed--<mode>`) |
+| `collapsible` | string | `"no"` | Wraps embed in native `<details>` when `"yes"` |
+| `open` | string | `"yes"` | Initial expanded state when `collapsible="yes"` |
+| `showHeader` | string | `"yes"` | Displays source link, modified date, and Split button when `"yes"` |
+| `class` | string | `""` | Optional extra CSS classes |
+
+You can invoke it as a widget or with standard TiddlyWiki template transclusion via `$:/plugins/mblackman/slipstream/templates/embed`:
+
+!! Live Example
+
+<$ss.embed tiddler="$:/plugins/mblackman/slipstream/docs/writing" collapsible="yes" open="no"/>
+
+!! Wikitext Syntax
+
+```wikitext
+<!-- Direct widget syntax -->
+<$ss.embed tiddler="Target Note"/>
+
+<!-- Collapsible embed starting closed -->
+<$ss.embed tiddler="Target Note" collapsible="yes" open="no"/>
+
+<!-- Standard TiddlyWiki template transclusion syntax -->
+{{Target Note||$:/plugins/mblackman/slipstream/templates/embed}}
 ```

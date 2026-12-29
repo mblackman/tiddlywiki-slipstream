@@ -13,13 +13,18 @@ type: text/vnd.tiddlywiki
 \function .all-bottombar-items(tid) [all[shadows+tiddlers]tag[$:/tags/Slipstream/BottomBar]!has[draft.of]] [all[shadows+tiddlers]tag[$:/tags/ModernNotebook/BottomBar]!has[draft.of]] +[unique[]] :filter[.bottombar-visible<currentTiddler>,<tid>]
 \function .bar-tier-items(tid) [.all-bottombar-items<tid>] :filter[{!!ss-placement}match[bar]] +[first[1]]
 \function .sheet-tier-items(tid) [.all-bottombar-items<tid>] -[.bar-tier-items<tid>]
-\function cancel-delete-tiddler-actions(message) [[<$action-setfield $tiddler="$:/state/slipstream/mobile-action-sheet" text="closed" $timestamp="no"/><$action-sendmessage $message="tm-]] [<message>] [[-tiddler" $param=<<currentTiddler>>/>]] +[join[]]
+\function .toolbar-cond-eval(cond, tid) [<tid>] :filter[subfilter<cond>limit[1]]
+\function .toolbar-cond-pass(item, tid) [<item>get[condition]!is[blank]] :map[.toolbar-cond-eval<currentTiddler>,<tid>] +[!is[blank]]
+\function .toolbar-visible(item, tid) [<item>!has[condition]then[yes]] ~[.toolbar-cond-pass<item>,<tid>]
+\function .extra-edit-toolbar-items(tid) [all[shadows+tiddlers]tag[$:/tags/EditToolbar]!has[draft.of]] -[[$:/core/ui/Buttons/save]] -[[$:/core/ui/Buttons/cancel]] -[[$:/core/ui/Buttons/delete]] :filter[lookup:show[$:/config/EditToolbarButtons/Visibility/]!match[hide]] :filter[.toolbar-visible<currentTiddler>,<tid>]
+\function .has-extra-edit-actions() [.extra-edit-toolbar-items<.active-tiddler>limit[1]then[yes]else[no]]
+\function cancel-delete-tiddler-actions(message) [[<$action-setfield $tiddler="$:/temp/slipstream/mobile-action-sheet" text="closed" $timestamp="no"/><$action-sendmessage $message="tm-]] [<message>] [[-tiddler" $param=<<currentTiddler>>/>]] +[join[]]
 
 \procedure close-all-mobile-sheets()
-<$action-setfield $tiddler="$:/state/slipstream/mobile-context-sheet" text="closed" $timestamp="no"/>
-<$action-setfield $tiddler="$:/state/slipstream/mobile-action-sheet" text="closed" $timestamp="no"/>
-<$action-setfield $tiddler="$:/state/slipstream/mobile-search" text="closed" $timestamp="no"/>
-<$action-setfield $tiddler="$:/state/slipstream/search-open" text="no" $timestamp="no"/>
+<$action-setfield $tiddler="$:/temp/slipstream/mobile-context-sheet" text="closed" $timestamp="no"/>
+<$action-setfield $tiddler="$:/temp/slipstream/mobile-action-sheet" text="closed" $timestamp="no"/>
+<$action-setfield $tiddler="$:/temp/slipstream/mobile-search" text="closed" $timestamp="no"/>
+<$action-setfield $tiddler="$:/temp/volatile/slipstream/search-open" text="no" $timestamp="no"/>
 <$action-setfield $tiddler="$:/state/slipstream/left-panel" text="no" $timestamp="no"/>
 \end
 
@@ -42,7 +47,7 @@ type: text/vnd.tiddlywiki
 \end
 
 \procedure close-and-forward(message)
-<$action-setfield $tiddler="$:/state/slipstream/mobile-action-sheet" text="closed" $timestamp="no"/>
+<$action-setfield $tiddler="$:/temp/slipstream/mobile-action-sheet" text="closed" $timestamp="no"/>
 <$action-sendmessage
 	$message=<<message>>
 	$param={{{ [<event-param>!is[blank]else<event-tiddlerTitle>!is[blank]else<currentTiddler>] }}}
@@ -52,25 +57,61 @@ type: text/vnd.tiddlywiki
 \end
 
 \procedure close-sheet-actions()
-<$action-setfield $tiddler="$:/state/slipstream/mobile-action-sheet" text="closed" $timestamp="no"/>
+<$action-setfield $tiddler="$:/temp/slipstream/mobile-action-sheet" text="closed" $timestamp="no"/>
 \end
 
 \procedure close-context-sheet-actions()
-<$action-setfield $tiddler="$:/state/slipstream/mobile-context-sheet" text="closed" $timestamp="no"/>
+<$action-setfield $tiddler="$:/temp/slipstream/mobile-context-sheet" text="closed" $timestamp="no"/>
 <$action-sendmessage $message="tm-focus-selector" $param=".mn-mobile-context-trigger"/>
 \end
 
 \procedure close-action-sheet-actions()
-<$action-setfield $tiddler="$:/state/slipstream/mobile-action-sheet" text="closed" $timestamp="no"/>
+<$action-setfield $tiddler="$:/temp/slipstream/mobile-action-sheet" text="closed" $timestamp="no"/>
 <$action-sendmessage $message="tm-focus-selector" $param=".mn-mobile-action-trigger"/>
 \end
 
 \procedure close-search-sheet-actions()
 <$action-setfield $tiddler="$:/temp/volatile/slipstream/global-search" text="" $timestamp="no"/>
-<$action-setfield $tiddler="$:/state/slipstream/search-open" text="no" $timestamp="no"/>
-<$action-setfield $tiddler="$:/state/slipstream/search-selected" text="" $timestamp="no"/>
-<$action-setfield $tiddler="$:/state/slipstream/mobile-search" text="closed" $timestamp="no"/>
+<$action-setfield $tiddler="$:/temp/volatile/slipstream/search-open" text="no" $timestamp="no"/>
+<$action-setfield $tiddler="$:/temp/volatile/slipstream/search-selected" text="" $timestamp="no"/>
+<$action-setfield $tiddler="$:/temp/slipstream/mobile-search" text="closed" $timestamp="no"/>
 <$action-sendmessage $message="tm-focus-selector" $param=".mn-mobile-search-trigger"/>
+\end
+
+\procedure mobile-context-btn-inner()
+<span class="mn-mobile-nav-icon-wrap" aria-hidden="true">
+	<svg class="mn-nav-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+		<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+		<line x1="15" y1="3" x2="15" y2="21"/>
+	</svg>
+	<$let blCount=<<.backlinks-count>>>
+		<%if [<blCount>compare:number:gt[0]] %>
+			<span class="mn-mobile-badge"><$text text=<<blCount>>/></span>
+		<%endif%>
+	</$let>
+</span>
+<span class="mn-nav-label">Context</span>
+\end
+
+\procedure mobile-search-btn-inner()
+<span class="mn-mobile-nav-icon-wrap" aria-hidden="true">
+	<svg class="mn-nav-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+		<circle cx="11" cy="11" r="8"/>
+		<line x1="21" y1="21" x2="16.65" y2="16.65"/>
+	</svg>
+</span>
+<span class="mn-nav-label">Search</span>
+\end
+
+\procedure mobile-more-btn-inner()
+<span class="mn-mobile-nav-icon-wrap" aria-hidden="true">
+	<svg class="mn-nav-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+		<circle cx="12" cy="12" r="1.2" fill="currentColor"/>
+		<circle cx="19" cy="12" r="1.2" fill="currentColor"/>
+		<circle cx="5" cy="12" r="1.2" fill="currentColor"/>
+	</svg>
+</span>
+<span class="mn-nav-label">More</span>
 \end
 
 \procedure slipstream-mobile-bar()
@@ -87,25 +128,28 @@ type: text/vnd.tiddlywiki
 			<span class="mn-nav-label">Cancel</span>
 		</$button>
 
-		<$button
-			actions="""<$transclude $variable="toggle-mobile-sheet" stateTiddler="$:/state/slipstream/mobile-context-sheet"/>"""
-			class={{{ [[mn-mobile-nav-btn mn-mobile-context-trigger]] [{$:/state/slipstream/mobile-context-sheet}match[open]then[mn-mobile-nav-btn-active]] +[join[ ]] }}}
-			tooltip="Peek Note Context (Backlinks, Outline, Fields)"
-			aria-expanded={{{ [{$:/state/slipstream/mobile-context-sheet}match[open]then[true]else[false]] }}}
-			aria-haspopup="dialog"
-			aria-controls="mn-mobile-context-sheet"
-		>
-			<span class="mn-mobile-nav-icon-wrap" aria-hidden="true">
-				<svg class="mn-nav-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-					<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
-					<line x1="15" y1="3" x2="15" y2="21"/>
-				</svg>
-				<%if [.backlinks-count[]compare:number:gt[0]] %>
-					<span class="mn-mobile-badge"><$text text=<<.backlinks-count>>/></span>
-				<%endif%>
-			</span>
-			<span class="mn-nav-label">Context</span>
-		</$button>
+		<%if [{$:/temp/slipstream/mobile-context-sheet}match[open]] %>
+			<$button
+				actions="""<$transclude $variable="toggle-mobile-sheet" stateTiddler="$:/temp/slipstream/mobile-context-sheet"/>"""
+				class="mn-mobile-nav-btn mn-mobile-context-trigger mn-mobile-nav-btn-active"
+				tooltip="Peek Note Context (Backlinks, Outline, Fields)"
+				aria-expanded="true"
+				aria-haspopup="dialog"
+				aria-controls="mn-mobile-context-sheet"
+			>
+				<<mobile-context-btn-inner>>
+			</$button>
+		<%else%>
+			<$button
+				actions="""<$transclude $variable="toggle-mobile-sheet" stateTiddler="$:/temp/slipstream/mobile-context-sheet"/>"""
+				class="mn-mobile-nav-btn mn-mobile-context-trigger"
+				tooltip="Peek Note Context (Backlinks, Outline, Fields)"
+				aria-expanded="false"
+				aria-haspopup="dialog"
+			>
+				<<mobile-context-btn-inner>>
+			</$button>
+		<%endif%>
 
 		<$button message="tm-save-tiddler" param=<<.active-tiddler>> actions=<<close-all-mobile-sheets>> class="mn-mobile-nav-btn mn-mobile-nav-btn-save" tooltip="Save note changes">
 			<span class="mn-mobile-nav-icon-wrap" aria-hidden="true">
@@ -127,68 +171,106 @@ type: text/vnd.tiddlywiki
 			</span>
 			<span class="mn-nav-label">Discard</span>
 		</$button>
+
+		<%if [.extra-edit-toolbar-items<.active-tiddler>limit[1]] %>
+			<%if [{$:/temp/slipstream/mobile-action-sheet}match[open]] %>
+				<$button
+					actions="""<$transclude $variable="toggle-mobile-sheet" stateTiddler="$:/temp/slipstream/mobile-action-sheet"/>"""
+					class="mn-mobile-nav-btn mn-mobile-action-trigger mn-mobile-nav-btn-active"
+					tooltip="More edit actions"
+					aria-expanded="true"
+					aria-haspopup="dialog"
+					aria-controls="mn-mobile-action-sheet"
+				>
+					<<mobile-more-btn-inner>>
+				</$button>
+			<%else%>
+				<$button
+					actions="""<$transclude $variable="toggle-mobile-sheet" stateTiddler="$:/temp/slipstream/mobile-action-sheet"/>"""
+					class="mn-mobile-nav-btn mn-mobile-action-trigger"
+					tooltip="More edit actions"
+					aria-expanded="false"
+					aria-haspopup="dialog"
+				>
+					<<mobile-more-btn-inner>>
+				</$button>
+			<%endif%>
+		<%endif%>
 	<%elseif [.has-active[]match[yes]] %>
 		<!-- Active Note Reading Controls -->
 		<!-- 1. Instant 1-Tap Edit -->
-		<$button message="tm-edit-tiddler" param=<<.active-tiddler>> actions=<<close-all-mobile-sheets>> class="mn-mobile-nav-btn" tooltip="Edit this note">
-			<span class="mn-mobile-nav-icon-wrap" aria-hidden="true">
-				<svg class="mn-nav-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-					<path d="M12 20h9"/>
-					<path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
-				</svg>
-			</span>
-			<span class="mn-nav-label">Edit</span>
-		</$button>
+		<%if [{$:/status/IsReadOnly}!match[yes]] %>
+			<$button message="tm-edit-tiddler" param=<<.active-tiddler>> actions=<<close-all-mobile-sheets>> class="mn-mobile-nav-btn" tooltip="Edit this note">
+				<span class="mn-mobile-nav-icon-wrap" aria-hidden="true">
+					<svg class="mn-nav-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+						<path d="M12 20h9"/>
+						<path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+					</svg>
+				</span>
+				<span class="mn-nav-label">Edit</span>
+			</$button>
+		<%endif%>
 
 		<!-- 2. Active Note Context / Inspector (Backlinks, Outline, Fields) -->
-		<$button
-			actions="""<$transclude $variable="toggle-mobile-sheet" stateTiddler="$:/state/slipstream/mobile-context-sheet"/>"""
-			class={{{ [[mn-mobile-nav-btn mn-mobile-context-trigger]] [{$:/state/slipstream/mobile-context-sheet}match[open]then[mn-mobile-nav-btn-active]] +[join[ ]] }}}
-			tooltip="Note Context (Backlinks, Outline, Fields)"
-			aria-expanded={{{ [{$:/state/slipstream/mobile-context-sheet}match[open]then[true]else[false]] }}}
-			aria-haspopup="dialog"
-			aria-controls="mn-mobile-context-sheet"
-		>
-			<span class="mn-mobile-nav-icon-wrap" aria-hidden="true">
-				<svg class="mn-nav-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-					<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
-					<line x1="15" y1="3" x2="15" y2="21"/>
-				</svg>
-				<%if [.backlinks-count[]compare:number:gt[0]] %>
-					<span class="mn-mobile-badge"><$text text=<<.backlinks-count>>/></span>
-				<%endif%>
-			</span>
-			<span class="mn-nav-label">Context</span>
-		</$button>
+		<%if [{$:/temp/slipstream/mobile-context-sheet}match[open]] %>
+			<$button
+				actions="""<$transclude $variable="toggle-mobile-sheet" stateTiddler="$:/temp/slipstream/mobile-context-sheet"/>"""
+				class="mn-mobile-nav-btn mn-mobile-context-trigger mn-mobile-nav-btn-active"
+				tooltip="Note Context (Backlinks, Outline, Fields)"
+				aria-expanded="true"
+				aria-haspopup="dialog"
+				aria-controls="mn-mobile-context-sheet"
+			>
+				<<mobile-context-btn-inner>>
+			</$button>
+		<%else%>
+			<$button
+				actions="""<$transclude $variable="toggle-mobile-sheet" stateTiddler="$:/temp/slipstream/mobile-context-sheet"/>"""
+				class="mn-mobile-nav-btn mn-mobile-context-trigger"
+				tooltip="Note Context (Backlinks, Outline, Fields)"
+				aria-expanded="false"
+				aria-haspopup="dialog"
+			>
+				<<mobile-context-btn-inner>>
+			</$button>
+		<%endif%>
 
 		<!-- 3. Primary Center Quick Capture -->
-		<$button message="tm-new-tiddler" actions=<<close-all-mobile-sheets>> class="mn-mobile-nav-btn mn-mobile-nav-btn-primary" tooltip="New note">
-			<span class="mn-mobile-nav-icon-wrap" aria-hidden="true">
-				<svg class="mn-nav-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-					<line x1="12" y1="5" x2="12" y2="19"/>
-					<line x1="5" y1="12" x2="19" y2="12"/>
-				</svg>
-			</span>
-			<span class="mn-nav-label">New</span>
-		</$button>
+		<%if [{$:/status/IsReadOnly}!match[yes]] %>
+			<$button message="tm-new-tiddler" actions=<<close-all-mobile-sheets>> class="mn-mobile-nav-btn mn-mobile-nav-btn-primary" tooltip="New note">
+				<span class="mn-mobile-nav-icon-wrap" aria-hidden="true">
+					<svg class="mn-nav-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+						<line x1="12" y1="5" x2="12" y2="19"/>
+						<line x1="5" y1="12" x2="19" y2="12"/>
+					</svg>
+				</span>
+				<span class="mn-nav-label">New</span>
+			</$button>
+		<%endif%>
 
 		<!-- 4. Global Quick Search Trigger -->
-		<$button
-			actions="""<$transclude $variable="toggle-mobile-sheet" stateTiddler="$:/state/slipstream/mobile-search"/>"""
-			class={{{ [[mn-mobile-nav-btn mn-mobile-search-trigger]] [{$:/state/slipstream/mobile-search}match[open]then[mn-mobile-nav-btn-active]] +[join[ ]] }}}
-			tooltip="Search notes"
-			aria-expanded={{{ [{$:/state/slipstream/mobile-search}match[open]then[true]else[false]] }}}
-			aria-haspopup="dialog"
-			aria-controls="mn-mobile-search-sheet"
-		>
-			<span class="mn-mobile-nav-icon-wrap" aria-hidden="true">
-				<svg class="mn-nav-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-					<circle cx="11" cy="11" r="8"/>
-					<line x1="21" y1="21" x2="16.65" y2="16.65"/>
-				</svg>
-			</span>
-			<span class="mn-nav-label">Search</span>
-		</$button>
+		<%if [{$:/temp/slipstream/mobile-search}match[open]] %>
+			<$button
+				actions="""<$transclude $variable="toggle-mobile-sheet" stateTiddler="$:/temp/slipstream/mobile-search"/>"""
+				class="mn-mobile-nav-btn mn-mobile-search-trigger mn-mobile-nav-btn-active"
+				tooltip="Search notes"
+				aria-expanded="true"
+				aria-haspopup="dialog"
+				aria-controls="mn-mobile-search-sheet"
+			>
+				<<mobile-search-btn-inner>>
+			</$button>
+		<%else%>
+			<$button
+				actions="""<$transclude $variable="toggle-mobile-sheet" stateTiddler="$:/temp/slipstream/mobile-search"/>"""
+				class="mn-mobile-nav-btn mn-mobile-search-trigger"
+				tooltip="Search notes"
+				aria-expanded="false"
+				aria-haspopup="dialog"
+			>
+				<<mobile-search-btn-inner>>
+			</$button>
+		<%endif%>
 
 		<!-- Optional Two-Tier Bar Slot (max 1 ss-placement: bar item; keeps bar <= 6 buttons) -->
 		<$let activeTid=<<.active-tiddler>>>
@@ -200,23 +282,28 @@ type: text/vnd.tiddlywiki
 		</$let>
 
 		<!-- 5. Secondary Actions Sheet Trigger -->
-		<$button
-			actions="""<$transclude $variable="toggle-mobile-sheet" stateTiddler="$:/state/slipstream/mobile-action-sheet"/>"""
-			class={{{ [[mn-mobile-nav-btn mn-mobile-action-trigger]] [{$:/state/slipstream/mobile-action-sheet}match[open]then[mn-mobile-nav-btn-active]] +[join[ ]] }}}
-			tooltip="More note actions"
-			aria-expanded={{{ [{$:/state/slipstream/mobile-action-sheet}match[open]then[true]else[false]] }}}
-			aria-haspopup="dialog"
-			aria-controls="mn-mobile-action-sheet"
-		>
-			<span class="mn-mobile-nav-icon-wrap" aria-hidden="true">
-				<svg class="mn-nav-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-					<circle cx="12" cy="12" r="1.2" fill="currentColor"/>
-					<circle cx="19" cy="12" r="1.2" fill="currentColor"/>
-					<circle cx="5" cy="12" r="1.2" fill="currentColor"/>
-				</svg>
-			</span>
-			<span class="mn-nav-label">More</span>
-		</$button>
+		<%if [{$:/temp/slipstream/mobile-action-sheet}match[open]] %>
+			<$button
+				actions="""<$transclude $variable="toggle-mobile-sheet" stateTiddler="$:/temp/slipstream/mobile-action-sheet"/>"""
+				class="mn-mobile-nav-btn mn-mobile-action-trigger mn-mobile-nav-btn-active"
+				tooltip="More note actions"
+				aria-expanded="true"
+				aria-haspopup="dialog"
+				aria-controls="mn-mobile-action-sheet"
+			>
+				<<mobile-more-btn-inner>>
+			</$button>
+		<%else%>
+			<$button
+				actions="""<$transclude $variable="toggle-mobile-sheet" stateTiddler="$:/temp/slipstream/mobile-action-sheet"/>"""
+				class="mn-mobile-nav-btn mn-mobile-action-trigger"
+				tooltip="More note actions"
+				aria-expanded="false"
+				aria-haspopup="dialog"
+			>
+				<<mobile-more-btn-inner>>
+			</$button>
+		<%endif%>
 	<%else%>
 		<!-- Empty Story River Fallback Controls -->
 		<$button
@@ -236,40 +323,48 @@ type: text/vnd.tiddlywiki
 			<span class="mn-nav-label">Navigate</span>
 		</$button>
 
-		<$button message="tm-new-tiddler" actions=<<close-all-mobile-sheets>> class="mn-mobile-nav-btn mn-mobile-nav-btn-primary" tooltip="New note">
-			<span class="mn-mobile-nav-icon-wrap" aria-hidden="true">
-				<svg class="mn-nav-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-					<line x1="12" y1="5" x2="12" y2="19"/>
-					<line x1="5" y1="12" x2="19" y2="12"/>
-				</svg>
-			</span>
-			<span class="mn-nav-label">New</span>
-		</$button>
+		<%if [{$:/status/IsReadOnly}!match[yes]] %>
+			<$button message="tm-new-tiddler" actions=<<close-all-mobile-sheets>> class="mn-mobile-nav-btn mn-mobile-nav-btn-primary" tooltip="New note">
+				<span class="mn-mobile-nav-icon-wrap" aria-hidden="true">
+					<svg class="mn-nav-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+						<line x1="12" y1="5" x2="12" y2="19"/>
+						<line x1="5" y1="12" x2="19" y2="12"/>
+					</svg>
+				</span>
+				<span class="mn-nav-label">New</span>
+			</$button>
+		<%endif%>
 
-		<$button
-			actions="""<$transclude $variable="toggle-mobile-sheet" stateTiddler="$:/state/slipstream/mobile-search"/>"""
-			class={{{ [[mn-mobile-nav-btn mn-mobile-search-trigger]] [{$:/state/slipstream/mobile-search}match[open]then[mn-mobile-nav-btn-active]] +[join[ ]] }}}
-			tooltip="Search notes"
-			aria-expanded={{{ [{$:/state/slipstream/mobile-search}match[open]then[true]else[false]] }}}
-			aria-haspopup="dialog"
-			aria-controls="mn-mobile-search-sheet"
-		>
-			<span class="mn-mobile-nav-icon-wrap" aria-hidden="true">
-				<svg class="mn-nav-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-					<circle cx="11" cy="11" r="8"/>
-					<line x1="21" y1="21" x2="16.65" y2="16.65"/>
-				</svg>
-			</span>
-			<span class="mn-nav-label">Search</span>
-		</$button>
+		<%if [{$:/temp/slipstream/mobile-search}match[open]] %>
+			<$button
+				actions="""<$transclude $variable="toggle-mobile-sheet" stateTiddler="$:/temp/slipstream/mobile-search"/>"""
+				class="mn-mobile-nav-btn mn-mobile-search-trigger mn-mobile-nav-btn-active"
+				tooltip="Search notes"
+				aria-expanded="true"
+				aria-haspopup="dialog"
+				aria-controls="mn-mobile-search-sheet"
+			>
+				<<mobile-search-btn-inner>>
+			</$button>
+		<%else%>
+			<$button
+				actions="""<$transclude $variable="toggle-mobile-sheet" stateTiddler="$:/temp/slipstream/mobile-search"/>"""
+				class="mn-mobile-nav-btn mn-mobile-search-trigger"
+				tooltip="Search notes"
+				aria-expanded="false"
+				aria-haspopup="dialog"
+			>
+				<<mobile-search-btn-inner>>
+			</$button>
+		<%endif%>
 	<%endif%>
 </nav>
 
 <!-- Thumb-Zone Mobile Search Bottom Sheet -->
-<%if [{$:/state/slipstream/mobile-search}match[open]] %>
+<%if [{$:/temp/slipstream/mobile-search}match[open]] %>
 	<div class="mn-backdrop">
 		<$button actions=<<close-search-sheet-actions>> class="mn-backdrop-dismiss tc-btn-invisible" aria-label="Close search sheet" tabindex="-1"/>
-		<section id="mn-mobile-search-sheet" class="mn-bottom-sheet mn-bottom-sheet-search" data-sheet-state="$:/state/slipstream/mobile-search" role="dialog" aria-modal="true" aria-label="Search Notes" tabindex="-1">
+		<section id="mn-mobile-search-sheet" class="mn-bottom-sheet mn-bottom-sheet-search" data-sheet-state="$:/temp/slipstream/mobile-search" role="dialog" aria-modal="true" aria-label="Search Notes" tabindex="-1">
 			<$keyboard key="escape" actions=<<close-search-sheet-actions>> class="mn-keyboard-contents">
 				<$importvariables filter="[[$:/plugins/mblackman/slipstream/ui/TopBar]]">
 					<div class="mn-bottom-sheet-handle" aria-hidden="true">
@@ -291,26 +386,41 @@ type: text/vnd.tiddlywiki
 
 					<div
 						class="mn-mobile-search-input-bar"
-						role="combobox"
-						aria-expanded="true"
-						aria-haspopup="listbox"
-						aria-controls="mn-search-results-listbox"
-						aria-label="Global search"
+						data-combobox-expanded="true"
+						data-combobox-controls="mn-search-results-listbox"
 					>
-						<$keyboard key="((input-up)) ((input-down)) ((input-accept)) ((input-accept-variant)) ((input-cancel)) ((advanced-search-sidebar)) up down enter shift+enter escape ctrl+shift+a cmd+shift+a" actions=<<search-key-actions>> class="mn-keyboard-contents">
-							<label class="mn-search-input-label">
-								<span class="mn-sr-only">Global search</span>
-								<$edit-text
-									tiddler="$:/temp/volatile/slipstream/global-search"
-									field="text"
-									tag="input"
-									type="search"
-									placeholder="Search, >cmd, #tag, @field, or >[filter]..."
-									class="mn-search-input mn-mobile-search-input"
-									focus="true"
-									inputActions=<<search-input-actions>>
-								/>
-							</label>
+						<$keyboard key="alt+enter" actions="""<$transclude $variable="search-key-actions" actionKey="alt+enter"/>""" class="mn-keyboard-contents">
+							<$keyboard key="shift+enter" actions="""<$transclude $variable="search-key-actions" actionKey="shift+enter"/>""" class="mn-keyboard-contents">
+								<$keyboard key="((input-accept-variant))" actions="""<$transclude $variable="search-key-actions" actionKey="shift+enter"/>""" class="mn-keyboard-contents">
+									<$keyboard key="ctrl+shift+a cmd+shift+a" actions=<<search-open-advanced-actions>> class="mn-keyboard-contents">
+										<$keyboard key="up" actions="""<$transclude $variable="search-key-actions" actionKey="up"/>""" class="mn-keyboard-contents">
+											<$keyboard key="down" actions="""<$transclude $variable="search-key-actions" actionKey="down"/>""" class="mn-keyboard-contents">
+												<$keyboard key="enter" actions="""<$transclude $variable="search-key-actions" actionKey="enter"/>""" class="mn-keyboard-contents">
+													<$keyboard key="escape" actions=<<close-search-sheet-actions>> class="mn-keyboard-contents">
+														<$keyboard key="((input-cancel))" actions=<<close-search-sheet-actions>> class="mn-keyboard-contents">
+															<$keyboard key="((input-up)) ((input-down)) ((input-accept))" actions=<<search-key-actions>> class="mn-keyboard-contents">
+																<label class="mn-search-input-label">
+																	<span class="mn-sr-only">Global search</span>
+																	<$edit-text
+																		tiddler="$:/temp/volatile/slipstream/global-search"
+																		field="text"
+																		tag="input"
+																		type="search"
+																		placeholder="Search, >cmd, #tag, @field, or >[filter]..."
+																		class="mn-search-input mn-mobile-search-input"
+																		focus="true"
+																		inputActions=<<search-input-actions>>
+																	/>
+																</label>
+															</$keyboard>
+														</$keyboard>
+													</$keyboard>
+												</$keyboard>
+											</$keyboard>
+										</$keyboard>
+									</$keyboard>
+								</$keyboard>
+							</$keyboard>
 						</$keyboard>
 						<%if [{$:/temp/volatile/slipstream/global-search}minlength[1]] %>
 							<$button
@@ -331,10 +441,10 @@ type: text/vnd.tiddlywiki
 <%endif%>
 
 <!-- Context Inspector Sheet (Backlinks, Outline, Fields - available in reading and draft mode) -->
-<%if [{$:/state/slipstream/mobile-context-sheet}match[open]then<.has-active>match[yes]] %>
+<%if [{$:/temp/slipstream/mobile-context-sheet}match[open]then<.has-active>match[yes]] %>
 	<div class="mn-backdrop">
 		<$button actions=<<close-context-sheet-actions>> class="mn-backdrop-dismiss tc-btn-invisible" aria-label="Close context sheet" tabindex="-1"/>
-		<section id="mn-mobile-context-sheet" class="mn-bottom-sheet" data-sheet-state="$:/state/slipstream/mobile-context-sheet" role="dialog" aria-modal="true" aria-label="Note Context" tabindex="-1">
+		<section id="mn-mobile-context-sheet" class="mn-bottom-sheet" data-sheet-state="$:/temp/slipstream/mobile-context-sheet" role="dialog" aria-modal="true" aria-label="Note Context" tabindex="-1">
 			<$keyboard key="escape" actions=<<close-context-sheet-actions>> class="mn-keyboard-contents">
 				<$let zoomedTiddler=<<.active-tiddler>>>
 					<$tiddler tiddler=<<zoomedTiddler>>>
@@ -362,17 +472,17 @@ type: text/vnd.tiddlywiki
 <%endif%>
 
 <!-- Slide-Up Bottom Sheet for Secondary Tiddler Actions -->
-<%if [{$:/state/slipstream/mobile-action-sheet}match[open]then<.has-active>match[yes]then<.is-draft>match[no]] %>
+<%if [{$:/temp/slipstream/mobile-action-sheet}match[open]then<.has-active>match[yes]then<.is-draft>match[no]] %>
 	<div class="mn-backdrop">
 		<$button actions=<<close-action-sheet-actions>> class="mn-backdrop-dismiss tc-btn-invisible" aria-label="Close options sheet" tabindex="-1"/>
-		<section id="mn-mobile-action-sheet" class="mn-bottom-sheet" data-sheet-state="$:/state/slipstream/mobile-action-sheet" role="dialog" aria-modal="true" aria-label="Note Actions" tabindex="-1">
+		<section id="mn-mobile-action-sheet" class="mn-bottom-sheet" data-sheet-state="$:/temp/slipstream/mobile-action-sheet" role="dialog" aria-modal="true" aria-label="Note Actions" tabindex="-1">
 			<$keyboard key="escape" actions=<<close-action-sheet-actions>> class="mn-keyboard-contents">
 				<$let zoomedTiddler=<<.active-tiddler>>>
 					<$tiddler tiddler=<<zoomedTiddler>>>
 						<$let targetTemplate={{{ [<currentTiddler>] :cascade[all[shadows+tiddlers]tag[$:/tags/StoryTiddlerTemplateFilter]!is[draft]get[text]] :and[has[title]else[$:/core/ui/ViewTemplate]] }}}>
 							<$vars transclusion={{{ [[{]] [<currentTiddler>] [[|$:/core/ui/StoryTiddlerTemplate|||}]] +[join[]] }}}>
 								<$vars transclusion={{{ [[{]] [<currentTiddler>] [[|]] [<targetTemplate>] [[|||}]] +[join[]] }}}>
-									<$vars storyTiddler=<<currentTiddler>> tiddlerInfoState=<<qualify "$:/state/popup/tiddler-info">>>
+									<$let storyTiddler=<<currentTiddler>> tiddlerInfoState=<<qualify "$:/state/popup/tiddler-info">>>
 										<div class="mn-bottom-sheet-handle" aria-hidden="true">
 											<div class="mn-bottom-sheet-grabber"></div>
 										</div>
@@ -401,7 +511,7 @@ type: text/vnd.tiddlywiki
 										<%endif%>
 
 										<!-- Secondary ViewToolbar Buttons Rendered as Touch Grid -->
-										<div class="mn-sheet-action-grid">
+										<$eventcatcher selector="button:not([aria-haspopup]):not(.tc-popup-handle)" $click=<<close-sheet-actions>> stopPropagation="never" tag="div" class="mn-sheet-action-grid">
 											<$messagecatcher
 												$tm-new-tiddler="""<$transclude $variable="close-and-forward" message="tm-new-tiddler"/>"""
 												$tm-edit-tiddler="""<$transclude $variable="close-and-forward" message="tm-edit-tiddler"/>"""
@@ -419,7 +529,7 @@ type: text/vnd.tiddlywiki
 														<$let condition={{{ [<toolbarItem>get[condition]] }}}>
 															<%if [<condition>!is[blank]] :and[<currentTiddler>subfilter<condition>limit[1]] :else[<condition>is[blank]then[true]] %>
 																<div class="mn-sheet-action-item">
-																	<$set name="tv-config-toolbar-class" filter="[<tv-config-toolbar-class>] [<toolbarItem>encodeuricomponent[]addprefix[tc-btn-]]">
+																	<$let tv-config-toolbar-class={{{ [enlist<tv-config-toolbar-class>] [<toolbarItem>encodeuricomponent[]addprefix[tc-btn-]] +[join[ ]] }}}>
 																		<%if [<toolbarItem>match[$:/core/ui/Buttons/info]] %>
 																			<$eventcatcher selector="button" $click=<<close-sheet-actions>> stopPropagation="never" tag="div" class="mn-sheet-action-fill">
 																				<$transclude $tiddler=<<toolbarItem>> mode="inline"/>
@@ -427,18 +537,57 @@ type: text/vnd.tiddlywiki
 																		<%else%>
 																			<$transclude $tiddler=<<toolbarItem>> mode="inline"/>
 																		<%endif%>
-																	</$set>
+																	</$let>
 																</div>
 															<%endif%>
 														</$let>
 													</$list>
 												</$let>
 											</$messagecatcher>
-										</div>
-									</$vars>
+										</$eventcatcher>
+									</$let>
 								</$vars>
 							</$vars>
 						</$let>
+					</$tiddler>
+				</$let>
+			</$keyboard>
+		</section>
+	</div>
+<%elseif [{$:/temp/slipstream/mobile-action-sheet}match[open]then<.has-active>match[yes]then<.is-draft>match[yes]then<.has-extra-edit-actions>match[yes]] %>
+	<div class="mn-backdrop">
+		<$button actions=<<close-action-sheet-actions>> class="mn-backdrop-dismiss tc-btn-invisible" aria-label="Close edit actions sheet" tabindex="-1"/>
+		<section id="mn-mobile-action-sheet" class="mn-bottom-sheet" data-sheet-state="$:/temp/slipstream/mobile-action-sheet" role="dialog" aria-modal="true" aria-label="Edit Actions" tabindex="-1">
+			<$keyboard key="escape" actions=<<close-action-sheet-actions>> class="mn-keyboard-contents">
+				<$let zoomedTiddler=<<.active-tiddler>>>
+					<$tiddler tiddler=<<zoomedTiddler>>>
+						<$fieldmangler>
+							<$let storyTiddler=<<zoomedTiddler>> currentTiddler=<<zoomedTiddler>>>
+								<div class="mn-bottom-sheet-handle" aria-hidden="true">
+									<div class="mn-bottom-sheet-grabber"></div>
+								</div>
+								<header class="mn-card-header mn-bottom-sheet-header">
+									<div>
+										<div class="mn-nav-heading">Edit Actions</div>
+										<div class="mn-card-title"><$view field="draft.title"><$view field="title"/></$view></div>
+									</div>
+									<div>
+										<$button actions=<<close-action-sheet-actions>> class="mn-pill-btn mn-sheet-close-btn" aria-label="Close edit actions sheet"><span>Done</span><$transclude $variable="ss-icon-close" size="13"/></$button>
+									</div>
+								</header>
+								<$eventcatcher selector="button:not([aria-haspopup]):not(.tc-popup-handle)" $click=<<close-sheet-actions>> stopPropagation="never" tag="div" class="mn-sheet-action-grid">
+									<$let tv-config-toolbar-icons="yes" tv-config-toolbar-text="yes">
+										<$list filter="[.extra-edit-toolbar-items<zoomedTiddler>]" variable="toolbarItem">
+											<div class="mn-sheet-action-item">
+												<$let tv-config-toolbar-class={{{ [enlist<tv-config-toolbar-class>] [<toolbarItem>encodeuricomponent[]addprefix[tc-btn-]] [<toolbarItem>split[/]last[]addprefix[tc-btn-]] +[join[ ]] }}}>
+													<$transclude $tiddler=<<toolbarItem>> mode="inline"/>
+												</$let>
+											</div>
+										</$list>
+									</$let>
+								</$eventcatcher>
+							</$let>
+						</$fieldmangler>
 					</$tiddler>
 				</$let>
 			</$keyboard>

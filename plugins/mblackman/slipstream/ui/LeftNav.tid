@@ -7,12 +7,13 @@ type: text/vnd.tiddlywiki
 \function .pinned-filter() [{$:/config/slipstream/pinned-filter}!is[blank]else<default-pinned-filter>]
 \function .active-tiddler() [list[$:/StoryList]match{$:/HistoryList!!current-tiddler}] ~[list[$:/StoryList]first[]]
 \function .split-tiddler() [{$:/state/slipstream/split-tiddler}trim[]]
+\function .is-split-viewport() [{$:/info/browser/window/system/main/client/width}!is[blank]else[1440]compare:number:gteq[1024]then[yes]else[no]]
 \procedure open-in-split-actions(noteTitle)
 <%if [<noteTitle>!is[blank]] %>
 	<$action-setfield $tiddler="$:/state/slipstream/split-open" text="yes" $timestamp="no"/>
 	<$action-setfield $tiddler="$:/state/slipstream/split-tiddler" text=<<noteTitle>> $timestamp="no"/>
-	<$action-setfield $tiddler="$:/state/slipstream/split-picker" text="no" $timestamp="no"/>
-	<$action-setfield $tiddler="$:/state/slipstream/active-pane" text="secondary" $timestamp="no"/>
+	<$action-setfield $tiddler="$:/temp/slipstream/split-picker" text="no" $timestamp="no"/>
+	<$action-setfield $tiddler="$:/temp/slipstream/active-pane" text="secondary" $timestamp="no"/>
 <%endif%>
 \end
 \procedure drop-actions()
@@ -41,7 +42,7 @@ type: text/vnd.tiddlywiki
 \end
 
 <!-- Section 0: Standard TiddlyWiki Page Controls Toolbar (Pinned at top with overflow:visible for floating dropdowns) -->
-<header class="mn-nav-section mn-page-controls mn-panel-left-header">
+<header class="mn-nav-section mn-page-controls mn-panel-left-header tc-sidebar-header">
 	<h3 class="mn-nav-heading">
 		<span>Toolbar</span>
 		<$button set="$:/state/slipstream/left-panel" setTo="no" class="tc-btn-invisible mn-mobile-only" tooltip="Close drawer" aria-label="Close navigation"><$transclude $variable="ss-icon-close" size="14"/></$button>
@@ -49,41 +50,37 @@ type: text/vnd.tiddlywiki
 	{{$:/core/ui/PageTemplate/pagecontrols}}
 </header>
 
-<div class="mn-panel-left-body">
+<div class="mn-panel-left-body tc-sidebar-scrollable">
 	<!-- Section 1: User-Configurable Pinned Shortcuts (Tag any tiddler $:/tags/Pinned or customize filter in Settings) -->
 	<section class="mn-nav-section mn-pinned-section">
-		<h3 class="mn-nav-heading">
-			<$button
-				set="$:/state/slipstream/fold-pinned"
-				setTo={{{ [{$:/state/slipstream/fold-pinned}match[yes]then[no]else[yes]] }}}
-				class="tc-btn-invisible mn-nav-heading-toggle"
-				aria-expanded={{{ [{$:/state/slipstream/fold-pinned}match[yes]then[false]else[true]] }}}
-				tooltip={{{ [{$:/state/slipstream/fold-pinned}match[yes]then[Expand Pinned Shortcuts]else[Collapse Pinned Shortcuts]] }}}
-			>
-				<span class="mn-nav-chevron" aria-hidden="true">▾</span>
-				<span>
-					Pinned Shortcuts
-					<%if [subfilter<.pinned-filter>count[]compare:number:gt[0]] %>
-						&#32;(<span class="mn-prop-label"><$count filter="[subfilter<.pinned-filter>]"/></span>)
-					<%endif%>
-				</span>
-			</$button>
-			<%if [{$:/state/slipstream/fold-pinned}!match[yes]] :and[subfilter<.pinned-filter>count[]compare:number:gt[1]] %>
-				<%if [{$:/state/slipstream/reorder-pins}match[yes]] %>
-					<$button set="$:/state/slipstream/reorder-pins" setTo="no" class="tc-btn-invisible mn-prop-label mn-pin-reorder-toggle mn-pin-reorder-toggle-active" tooltip="Finish reordering" aria-label="Finish reordering">Done ✓</$button>
-				<%else%>
-					<$button set="$:/state/slipstream/reorder-pins" setTo="yes" class="tc-btn-invisible mn-prop-label mn-pin-reorder-toggle" tooltip="Reorder pinned shortcuts" aria-label="Reorder pinned shortcuts">Reorder</$button>
-				<%endif%>
-			<%endif%>
-		</h3>
-		<%if [{$:/state/slipstream/fold-pinned}!match[yes]] %>
-			<$set name="currentOrder" filter="[subfilter<.pinned-filter>sortby{$:/tags/Pinned!!list}]">
-				<$list filter="[enlist<currentOrder>]" variable="pinItem" emptyMessage="<p class='mn-prop-label'>Tag any tiddler <code>$:/tags/Pinned</code> to pin it here.</p>">
-					<$let
-						prev={{{ [enlist<currentOrder>before<pinItem>] }}}
-						next={{{ [enlist<currentOrder>after<pinItem>] }}}
-						nextAfter={{{ [enlist<currentOrder>after<next>] }}}
+		<$set name="currentOrder" filter="[subfilter<.pinned-filter>sortby{$:/tags/Pinned!!list}]">
+			<$let pinnedCount={{{ [enlist<currentOrder>count[]] }}}>
+				<h3 class="mn-nav-heading">
+					<$button
+						set="$:/state/slipstream/fold-pinned"
+						setTo={{{ [{$:/state/slipstream/fold-pinned}match[yes]then[no]else[yes]] }}}
+						class="tc-btn-invisible mn-nav-heading-toggle"
+						aria-expanded={{{ [{$:/state/slipstream/fold-pinned}match[yes]then[false]else[true]] }}}
+						tooltip={{{ [{$:/state/slipstream/fold-pinned}match[yes]then[Expand Pinned Shortcuts]else[Collapse Pinned Shortcuts]] }}}
 					>
+						<span class="mn-nav-chevron" aria-hidden="true">▾</span>
+						<span>
+							Pinned Shortcuts
+							<%if [<pinnedCount>compare:number:gt[0]] %>
+								&#32;(<span class="mn-prop-label"><$text text=<<pinnedCount>>/></span>)
+							<%endif%>
+						</span>
+					</$button>
+					<%if [{$:/status/IsReadOnly}!match[yes]then{$:/state/slipstream/fold-pinned}!match[yes]then<pinnedCount>compare:number:gt[1]] %>
+						<%if [{$:/temp/slipstream/reorder-pins}match[yes]] %>
+							<$button set="$:/temp/slipstream/reorder-pins" setTo="no" class="tc-btn-invisible mn-prop-label mn-pin-reorder-toggle mn-pin-reorder-toggle-active" tooltip="Finish reordering" aria-label="Finish reordering">Done ✓</$button>
+						<%else%>
+							<$button set="$:/temp/slipstream/reorder-pins" setTo="yes" class="tc-btn-invisible mn-prop-label mn-pin-reorder-toggle" tooltip="Reorder pinned shortcuts" aria-label="Reorder pinned shortcuts">Reorder</$button>
+						<%endif%>
+					<%endif%>
+				</h3>
+				<%if [{$:/state/slipstream/fold-pinned}!match[yes]] %>
+					<$list filter="[enlist<currentOrder>]" variable="pinItem" emptyMessage="<p class='mn-prop-label'>Tag any tiddler <code>$:/tags/Pinned</code> to pin it here.</p>">
 						<div class="tc-sidebar-tab-open-item">
 							<$droppable actions=<<pin-drop-actions>> enable=<<tv-enable-drag-and-drop>> tag="div">
 								<div class="tc-droppable-placeholder"/>
@@ -103,7 +100,7 @@ type: text/vnd.tiddlywiki
 										<%endif%>
 										<span style="text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><$view tiddler=<<pinItem>> field="caption"><$text text=<<pinItem>>/></$view></span>
 									</$button>
-									<%if [{$:/state/slipstream/reorder-pins}!match[yes]] %>
+									<%if [{$:/temp/slipstream/reorder-pins}!match[yes]then<.is-split-viewport>match[yes]] %>
 										<%if [<pinItem>match<.split-tiddler>] %>
 											<span class="mn-split-indicator-badge mn-desktop-only" title="Open in Split View">Split</span>
 										<%else%>
@@ -113,56 +110,62 @@ type: text/vnd.tiddlywiki
 												tooltip={{{ [<pinItem>addprefix[Open ]addsuffix[ in Split View]] }}}
 												aria-label={{{ [<pinItem>addprefix[Open ]addsuffix[ in Split View]] }}}
 											>
-												<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="12" y1="3" x2="12" y2="21"/></svg>
+												<svg class="mn-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="12" y1="3" x2="12" y2="21"/></svg>
 											</$button>
 										<%endif%>
 									<%endif%>
-									<%if [{$:/state/slipstream/reorder-pins}match[yes]] %>
-										<span class="mn-pin-reorder-actions" style="margin-left:auto;display:inline-flex;align-items:center;gap:0.15rem;flex-shrink:0;">
-											<%if [<prev>!is[blank]] %>
-												<$button class="tc-btn-invisible tc-btn-mini mn-pin-action-btn" tooltip={{{ [<pinItem>addprefix[Move up ]] }}} aria-label={{{ [<pinItem>addprefix[Move up ]] }}}>
-													<$action-listops $tiddler="$:/tags/Pinned" $field="list" $filter="[enlist<currentOrder>] +[insertbefore<pinItem>,<prev>]"/>
-													<$transclude $variable="ss-icon-arrow-up" size="13"/>
+									<%if [{$:/temp/slipstream/reorder-pins}match[yes]then{$:/status/IsReadOnly}!match[yes]] %>
+										<$let
+											prev={{{ [enlist<currentOrder>before<pinItem>] }}}
+											next={{{ [enlist<currentOrder>after<pinItem>] }}}
+											nextAfter={{{ [enlist<currentOrder>after<next>] }}}
+										>
+											<span class="mn-pin-reorder-actions" style="margin-left:auto;display:inline-flex;align-items:center;gap:0.15rem;flex-shrink:0;">
+												<%if [<prev>!is[blank]] %>
+													<$button class="tc-btn-invisible tc-btn-mini mn-pin-action-btn" tooltip={{{ [<pinItem>addprefix[Move up ]] }}} aria-label={{{ [<pinItem>addprefix[Move up ]] }}}>
+														<$action-listops $tiddler="$:/tags/Pinned" $field="list" $filter="[enlist<currentOrder>] +[insertbefore<pinItem>,<prev>]"/>
+														<$transclude $variable="ss-icon-arrow-up" size="13"/>
+													</$button>
+												<%else%>
+													<span class="tc-btn-invisible tc-btn-mini mn-pin-action-btn mn-pin-action-disabled" style="opacity:0.25;cursor:default;" aria-hidden="true"><$transclude $variable="ss-icon-arrow-up" size="13"/></span>
+												<%endif%>
+												<%if [<next>!is[blank]] %>
+													<$button class="tc-btn-invisible tc-btn-mini mn-pin-action-btn" tooltip={{{ [<pinItem>addprefix[Move down ]] }}} aria-label={{{ [<pinItem>addprefix[Move down ]] }}}>
+														<%if [<nextAfter>!is[blank]] %>
+															<$action-listops $tiddler="$:/tags/Pinned" $field="list" $filter="[enlist<currentOrder>] +[insertbefore<pinItem>,<nextAfter>]"/>
+														<%else%>
+															<$action-listops $tiddler="$:/tags/Pinned" $field="list" $filter="[enlist<currentOrder>] +[insertbefore:end<pinItem>]"/>
+														<%endif%>
+														<$transclude $variable="ss-icon-arrow-down" size="13"/>
+													</$button>
+												<%else%>
+													<span class="tc-btn-invisible tc-btn-mini mn-pin-action-btn mn-pin-action-disabled" style="opacity:0.25;cursor:default;" aria-hidden="true"><$transclude $variable="ss-icon-arrow-down" size="13"/></span>
+												<%endif%>
+												<$button class="tc-btn-invisible tc-btn-mini mn-pin-action-btn" tooltip={{{ [<pinItem>addprefix[Unpin ]] }}} aria-label={{{ [<pinItem>addprefix[Unpin ]] }}}>
+													<$action-listops $tiddler=<<pinItem>> $tags="-[[$:/tags/Pinned]]"/>
+													<$action-listops $tiddler="$:/tags/Pinned" $field="list" $subfilter="-[<pinItem>]"/>
+													<$transclude $variable="ss-icon-close" size="13"/>
 												</$button>
-											<%else%>
-												<span class="tc-btn-invisible tc-btn-mini mn-pin-action-btn mn-pin-action-disabled" style="opacity:0.25;cursor:default;" aria-hidden="true"><$transclude $variable="ss-icon-arrow-up" size="13"/></span>
-											<%endif%>
-											<%if [<next>!is[blank]] %>
-												<$button class="tc-btn-invisible tc-btn-mini mn-pin-action-btn" tooltip={{{ [<pinItem>addprefix[Move down ]] }}} aria-label={{{ [<pinItem>addprefix[Move down ]] }}}>
-													<%if [<nextAfter>!is[blank]] %>
-														<$action-listops $tiddler="$:/tags/Pinned" $field="list" $filter="[enlist<currentOrder>] +[insertbefore<pinItem>,<nextAfter>]"/>
-													<%else%>
-														<$action-listops $tiddler="$:/tags/Pinned" $field="list" $filter="[enlist<currentOrder>] +[insertbefore:end<pinItem>]"/>
-													<%endif%>
-													<$transclude $variable="ss-icon-arrow-down" size="13"/>
-												</$button>
-											<%else%>
-												<span class="tc-btn-invisible tc-btn-mini mn-pin-action-btn mn-pin-action-disabled" style="opacity:0.25;cursor:default;" aria-hidden="true"><$transclude $variable="ss-icon-arrow-down" size="13"/></span>
-											<%endif%>
-											<$button class="tc-btn-invisible tc-btn-mini mn-pin-action-btn" tooltip={{{ [<pinItem>addprefix[Unpin ]] }}} aria-label={{{ [<pinItem>addprefix[Unpin ]] }}}>
-												<$action-listops $tiddler=<<pinItem>> $tags="-[[$:/tags/Pinned]]"/>
-												<$action-listops $tiddler="$:/tags/Pinned" $field="list" $subfilter="-[<pinItem>]"/>
-												<$transclude $variable="ss-icon-close" size="13"/>
-											</$button>
-										</span>
+											</span>
+										</$let>
 									<%endif%>
 								</div>
 							</$droppable>
 						</div>
-					</$let>
-				</$list>
-			</$set>
-			<%if [subfilter<.pinned-filter>count[]compare:number:gt[0]] %>
-				<$tiddler tiddler="">
-					<div class="tc-sidebar-tab-open-item mn-pin-bottom-drop-item">
-						<$droppable actions=<<pin-drop-bottom-actions>> enable=<<tv-enable-drag-and-drop>> tag="div" class="mn-pin-bottom-droppable">
-							<div class="tc-droppable-placeholder"/>
-							<div class="mn-bottom-drop-spacer"/>
-						</$droppable>
-					</div>
-				</$tiddler>
-			<%endif%>
-		<%endif%>
+					</$list>
+					<%if [<pinnedCount>compare:number:gt[0]] %>
+						<$tiddler tiddler="">
+							<div class="tc-sidebar-tab-open-item mn-pin-bottom-drop-item">
+								<$droppable actions=<<pin-drop-bottom-actions>> enable=<<tv-enable-drag-and-drop>> tag="div" class="mn-pin-bottom-droppable">
+									<div class="tc-droppable-placeholder"/>
+									<div class="mn-bottom-drop-spacer"/>
+								</$droppable>
+							</div>
+						</$tiddler>
+					<%endif%>
+				<%endif%>
+			</$let>
+		</$set>
 	</section>
 
 	<!-- Section 1b: Dedicated Open Notes Switcher (Jump between open tiddlers) -->
@@ -199,17 +202,19 @@ type: text/vnd.tiddlywiki
 								<%endif%>
 								<span style="text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><$view field="caption"><$text text=<<currentTiddler>>/></$view></span>
 							</$button>
-							<%if [<currentTiddler>match<.split-tiddler>] %>
-								<span class="mn-split-indicator-badge mn-desktop-only" title="Open in Split View">Split</span>
-							<%else%>
-								<$button
-									actions="""<$transclude $variable="open-in-split-actions" noteTitle=<<currentTiddler>>/>"""
-									class="tc-btn-invisible tc-btn-mini mn-nav-split-btn mn-desktop-only"
-									tooltip={{{ [<currentTiddler>addprefix[Open ]addsuffix[ in Split View]] }}}
-									aria-label={{{ [<currentTiddler>addprefix[Open ]addsuffix[ in Split View]] }}}
-								>
-									<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="12" y1="3" x2="12" y2="21"/></svg>
-								</$button>
+							<%if [.is-split-viewport[]match[yes]] %>
+								<%if [<currentTiddler>match<.split-tiddler>] %>
+									<span class="mn-split-indicator-badge mn-desktop-only" title="Open in Split View">Split</span>
+								<%else%>
+									<$button
+										actions="""<$transclude $variable="open-in-split-actions" noteTitle=<<currentTiddler>>/>"""
+										class="tc-btn-invisible tc-btn-mini mn-nav-split-btn mn-desktop-only"
+										tooltip={{{ [<currentTiddler>addprefix[Open ]addsuffix[ in Split View]] }}}
+										aria-label={{{ [<currentTiddler>addprefix[Open ]addsuffix[ in Split View]] }}}
+									>
+										<svg class="mn-svg-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="12" y1="3" x2="12" y2="21"/></svg>
+									</$button>
+								<%endif%>
 							<%endif%>
 							<$button message="tm-close-tiddler" param=<<currentTiddler>> tooltip={{$:/language/Buttons/Close/Hint}} aria-label={{$:/language/Buttons/Close/Caption}} class="tc-btn-invisible tc-btn-mini" style="margin-left:auto;"><$transclude $variable="ss-icon-close" size="13"/></$button>
 						</div>
@@ -236,13 +241,20 @@ type: text/vnd.tiddlywiki
 		</section>
 	</$list>
 
+	<!-- Section 3: Third-Party $:/tags/SideBarSegment Extensions -->
+	<$list filter="[all[shadows+tiddlers]tag[$:/tags/SideBarSegment]!has[draft.of]] -[[$:/core/ui/SideBarSegments/site-title]] -[[$:/core/ui/SideBarSegments/site-subtitle]] -[[$:/core/ui/SideBarSegments/page-controls]] -[[$:/core/ui/SideBarSegments/search]] -[[$:/core/ui/SideBarSegments/tabs]]" variable="segItem">
+		<$reveal type="nomatch" state={{{ [[$:/config/SideBarSegments/Visibility/]addsuffix<segItem>] }}} text="hide" tag="section" class="mn-nav-section mn-sidebar-segment">
+			<$transclude $tiddler=<<segItem>> mode="block"/>
+		</$reveal>
+	</$list>
+
 	<!-- Section 4: Standard TiddlyWiki Sidebar Tabs (Recent, Tools, More, and custom tabs) -->
 	<section class={{{ [[mn-nav-section mn-sidebar-tabs-section]] [{$:/config/slipstream/sidebar-tabs-style}match[scroll]then[mn-tabs-scroll]] +[join[ ]] }}}>
 		<h3 class="mn-nav-heading">
 			<span>Navigation</span>
 		</h3>
 		<div class="tc-sidebar-lists tc-sidebar-tabs" role="region" aria-label={{$:/language/SideBar/Caption}}>
-			<$macrocall $name="tabs" tabsList="[all[shadows+tiddlers]tag[$:/tags/SideBar]!has[draft.of]] -[[$:/core/ui/SideBar/Open]]" default={{{ [{$:/config/DefaultSidebarTab}!is[blank]!match[$:/core/ui/SideBar/Open]else[$:/core/ui/SideBar/Recent]] }}} state="$:/state/tab/sidebar" class="tc-sidebar-tabs-main" explicitState="$:/state/tab/sidebar--595412856"/>
+			<$transclude $variable="tabs" tabsList="[all[shadows+tiddlers]tag[$:/tags/SideBar]!has[draft.of]] -[[$:/core/ui/SideBar/Open]]" default={{{ [{$:/config/DefaultSidebarTab}!is[blank]!match[$:/core/ui/SideBar/Open]else[$:/core/ui/SideBar/Recent]] }}} state="$:/state/tab/sidebar" class="tc-sidebar-tabs-main" explicitState="$:/state/tab/sidebar--595412856"/>
 		</div>
 	</section>
 </div>

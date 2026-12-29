@@ -10,8 +10,9 @@ created: 20261016120000000
 
 Slipstream is designed for serious writing and deep reading. In standard mode, notes are constrained to an optimal reading width of `72ch` (max `840px`), preventing long lines that fatigue the eyes during extended research or drafting.
 
-> [!TIP]
-> **Check the Outline Tab**: Look over at the **Right Context Inspector** (or click `◨` in the top bar if it's closed). The **Outline** tab automatically analyzes this document's headings and renders a clickable, hierarchical table of contents!
+<$ss.callout variant="tip" title="Check the Outline Tab">
+Look over at the ''Right Context Inspector'' (click ''Context'' in the top bar, press <kbd>⌘⇧\</kbd> / <kbd>Ctrl+Shift+\</kbd>, or tap ''Context'' in the mobile bottom bar). The ''Outline'' tab automatically analyzes this document's headings and renders a clickable, hierarchical table of contents! You can view or customize all shortcuts in [[$:/ControlPanel]] &rarr; ''Keyboard Shortcuts''.
+</$ss.callout>
 
 ---
 
@@ -31,7 +32,7 @@ You can format your writing with standard wikitext and markdown:
 !!! Level 3 Heading: Quotes & Callouts
 
 > "Simplicity is prerequisite for reliability."
-> — Edsger W. Dijkstra
+> - Edsger W. Dijkstra
 
 Blockquotes are styled with a clean accent border and subtle background tint that harmonizes with your active palette.
 
@@ -48,11 +49,11 @@ Tables in Slipstream adapt cleanly to the content area with clear column alignme
 Wide tables that exceed reading width automatically remain constrained to the tiddler card with an integrated horizontal scrollbar:
 
 | !Metric / ID | !Quarter 1 | !Quarter 2 | !Quarter 3 | !Quarter 4 | !Year Total | !Target Goal | !Variance (%) | !Status |
-| **Active Notes** | 1,420 | 1,890 | 2,340 | 3,120 | 8,770 | 8,000 | +9.6% | `Exceeded` |
-| **Linked References** | 4,210 | 5,680 | 7,100 | 9,450 | 26,440 | 24,000 | +10.2% | `Exceeded` |
-| **Tags Applied** | 312 | 385 | 440 | 512 | 1,649 | 1,500 | +9.9% | `On Track` |
-| **Attachments (MB)** | 128 MB | 240 MB | 390 MB | 510 MB | 1,268 MB | 1,400 MB | -9.4% | `Optimal` |
-| **Weekly Reading (hrs)** | 14.2 hrs | 18.5 hrs | 21.0 hrs | 24.8 hrs | 78.5 hrs | 70.0 hrs | +12.1% | `Exceeded` |
+| ''Active Notes'' | 1,420 | 1,890 | 2,340 | 3,120 | 8,770 | 8,000 | +9.6% | `Exceeded` |
+| ''Linked References'' | 4,210 | 5,680 | 7,100 | 9,450 | 26,440 | 24,000 | +10.2% | `Exceeded` |
+| ''Tags Applied'' | 312 | 385 | 440 | 512 | 1,649 | 1,500 | +9.9% | `On Track` |
+| ''Attachments (MB)'' | 128 MB | 240 MB | 390 MB | 510 MB | 1,268 MB | 1,400 MB | -9.4% | `Optimal` |
+| ''Weekly Reading (hrs)'' | 14.2 hrs | 18.5 hrs | 21.0 hrs | 24.8 hrs | 78.5 hrs | 70.0 hrs | +12.1% | `Exceeded` |
 
 
 !! Code Blocks
@@ -72,6 +73,6 @@ function getActiveNotes(wiki, tag) {
 
 Continue exploring the wiki layout and tools:
 
-* [[Knowledge Base]] — The wide-mode index organizing all wiki notes
-* [[Connecting Ideas & Backlinks]] — Explore how backlinks link this guide to the rest of the wiki
-* [[Slipstream UI Primitives]] — Discover widgets for building your own layouts
+* [[Knowledge Base]] - The wide-mode index organizing all wiki notes
+* [[Connecting Ideas & Backlinks]] - Explore how backlinks link this guide to the rest of the wiki
+* [[Slipstream UI Primitives]] - Discover widgets for building your own layouts

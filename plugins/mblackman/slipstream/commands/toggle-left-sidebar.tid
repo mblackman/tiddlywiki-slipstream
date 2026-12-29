@@ -8,4 +8,7 @@ icon: $:/core/images/chevron-left
 type: text/vnd.tiddlywiki
 
 \whitespace trim
-<$action-setfield $tiddler="$:/state/slipstream/left-panel" text={{{ [{$:/state/slipstream/left-panel}match[no]then[yes]else[no]] }}} $timestamp="no"/>
+\function .breakpoint() [{$:/config/slipstream/mobile-breakpoint}!is[blank]else[1024]]
+\function .is-mobile() [{$:/info/browser/window/system/main/client/width}!is[blank]compare:number:lt<.breakpoint>then[yes]else[no]]
+\function .is-left-open() [.is-mobile[]match[yes]] :then[{$:/state/slipstream/left-panel}match[yes]then[yes]else[no]] :else[{$:/state/slipstream/left-panel}match[no]then[no]else[yes]]
+<$action-setfield $tiddler="$:/state/slipstream/left-panel" text={{{ [.is-left-open[]match[yes]then[no]else[yes]] }}} $timestamp="no"/>

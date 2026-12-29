@@ -20,55 +20,109 @@ type: text/vnd.tiddlywiki
 \end
 
 <%if [.tabbar-visible[]match[yes]] %>
-<nav class="mn-desktop-tabbar mn-desktop-only tc-adjust-top-of-scroll" aria-label="Open notes" data-tabbar-height="38">
-	<div class="mn-desktop-tabbar-list" role="tablist">
+<nav class="mn-desktop-tabbar mn-desktop-only" aria-label="Open notes" data-tabbar-height="38">
+	<ul class="mn-desktop-tabbar-list">
 		<$list filter="[list[$:/StoryList]]">
 			<$let
-				isActive={{{ [<currentTiddler>match<.active-tiddler>then[yes]else[no]] }}}
+				isActive={{{ [<currentTiddler>match<.ss-active-tiddler>then[yes]else[no]] }}}
 				isSplit={{{ [<currentTiddler>match{$:/state/slipstream/split-tiddler}then[yes]else[no]] }}}
 			>
-				<$droppable actions=<<tab-drop-actions>> enable=<<tv-enable-drag-and-drop>> tag="div" class="mn-desktop-tab-slot">
-					<div class="tc-droppable-placeholder"/>
-					<$draggable
-						tiddler=<<currentTiddler>>
-						tag="div"
-						class={{{ [[mn-desktop-tab]] [<isActive>match[yes]then[mn-desktop-tab-active]] [<isSplit>match[yes]then[mn-desktop-tab-split]] +[join[ ]] }}}
-					>
-						<$button
-							to=<<currentTiddler>>
-							class="tc-btn-invisible mn-desktop-tab-btn"
-							role="tab"
-							aria-selected={{{ [<isActive>match[yes]then[true]else[false]] }}}
-							tooltip={{{ [<currentTiddler>] }}}
+				<li class="mn-desktop-tab-item">
+					<$droppable actions=<<tab-drop-actions>> enable=<<tv-enable-drag-and-drop>> tag="div" class="mn-desktop-tab-slot">
+						<div class="tc-droppable-placeholder"/>
+						<$draggable
+							tiddler=<<currentTiddler>>
+							tag="div"
+							class={{{ [[mn-desktop-tab]] [<isActive>match[yes]then[mn-desktop-tab-active]] [<isSplit>match[yes]then[mn-desktop-tab-split]] +[join[ ]] }}}
 						>
-							<%if [<currentTiddler>has[draft.of]] %>
-								<span class="mn-badge mn-desktop-tab-draft">Draft</span>
+							<%if [<isActive>match[yes]] %>
+								<$button
+									to=<<currentTiddler>>
+									class="tc-btn-invisible mn-desktop-tab-btn"
+									aria-current="page"
+									data-tiddler-title=<<currentTiddler>>
+									tooltip={{{ [<currentTiddler>] }}}
+								>
+									<%if [<currentTiddler>tag[$:/tags/Pinned]] %>
+										<span class="mn-desktop-tab-pin-dot" title="Pinned" aria-hidden="true"></span>
+									<%endif%>
+									<%if [<currentTiddler>has[draft.of]] %>
+										<span class="mn-badge mn-desktop-tab-draft">Draft</span>
+									<%endif%>
+									<%if [<isSplit>match[yes]] %>
+										<span class="mn-desktop-tab-split-dot" title="Open in Split View" aria-hidden="true"></span>
+									<%endif%>
+									<span class="mn-desktop-tab-label">
+										<$view field="caption"><$text text=<<currentTiddler>>/></$view>
+									</span>
+								</$button>
+							<%else%>
+								<$button
+									to=<<currentTiddler>>
+									class="tc-btn-invisible mn-desktop-tab-btn"
+									data-tiddler-title=<<currentTiddler>>
+									tooltip={{{ [<currentTiddler>] }}}
+								>
+									<%if [<currentTiddler>tag[$:/tags/Pinned]] %>
+										<span class="mn-desktop-tab-pin-dot" title="Pinned" aria-hidden="true"></span>
+									<%endif%>
+									<%if [<currentTiddler>has[draft.of]] %>
+										<span class="mn-badge mn-desktop-tab-draft">Draft</span>
+									<%endif%>
+									<%if [<isSplit>match[yes]] %>
+										<span class="mn-desktop-tab-split-dot" title="Open in Split View" aria-hidden="true"></span>
+									<%endif%>
+									<span class="mn-desktop-tab-label">
+										<$view field="caption"><$text text=<<currentTiddler>>/></$view>
+									</span>
+								</$button>
 							<%endif%>
-							<%if [<isSplit>match[yes]] %>
-								<span class="mn-desktop-tab-split-dot" title="Open in Split View" aria-hidden="true"></span>
-							<%endif%>
-							<span class="mn-desktop-tab-label">
-								<$view field="caption"><$text text=<<currentTiddler>>/></$view>
-							</span>
-						</$button>
-						<$button
-							message="tm-close-tiddler"
-							param=<<currentTiddler>>
-							class="tc-btn-invisible mn-desktop-tab-close"
-							tooltip={{$:/language/Buttons/Close/Hint}}
-							aria-label={{{ [<currentTiddler>addprefix[Close ]] }}}
-						>
-							<$transclude $variable="ss-icon-close" size="12"/>
-						</$button>
-					</$draggable>
-				</$droppable>
+							<$button
+								message="tm-close-tiddler"
+								param=<<currentTiddler>>
+								class="tc-btn-invisible mn-desktop-tab-close"
+								tooltip={{$:/language/Buttons/Close/Hint}}
+								aria-label={{{ [<currentTiddler>addprefix[Close ]] }}}
+							>
+								<$transclude $variable="ss-icon-close" size="12"/>
+							</$button>
+						</$draggable>
+					</$droppable>
+				</li>
 			</$let>
 		</$list>
-		<$tiddler tiddler="">
-			<$droppable actions=<<tab-drop-end-actions>> enable=<<tv-enable-drag-and-drop>> tag="div" class="mn-desktop-tab-drop-end">
-				<div class="tc-droppable-placeholder"/>
-			</$droppable>
-		</$tiddler>
+		<li class="mn-desktop-tab-item mn-desktop-tab-item-drop-end" aria-hidden="true">
+			<$tiddler tiddler="">
+				<$droppable actions=<<tab-drop-end-actions>> enable=<<tv-enable-drag-and-drop>> tag="div" class="mn-desktop-tab-drop-end">
+					<div class="tc-droppable-placeholder"/>
+				</$droppable>
+			</$tiddler>
+		</li>
+	</ul>
+	<div class="mn-desktop-tabbar-actions">
+		<%if [{$:/temp/slipstream/last-closed-tiddler}!is[blank]] %>
+			<$button
+				message="tm-slipstream-reopen-closed"
+				class="tc-btn-invisible mn-desktop-tab-reopen-btn"
+				tooltip={{{ [{$:/temp/slipstream/last-closed-tiddler}addprefix[Reopen ]addsuffix[ (Alt+Shift+T)]] }}}
+				aria-label="Reopen closed note"
+			>
+				<svg class="mn-svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<path d="M3 7v6h6"/>
+					<path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>
+				</svg>
+			</$button>
+		<%endif%>
+		<%if [{$:/status/IsReadOnly}!match[yes]] %>
+			<$button
+				message="tm-new-tiddler"
+				class="tc-btn-invisible mn-desktop-tab-new-btn"
+				tooltip="Create a new note"
+				aria-label="Create a new note"
+			>
+				<$transclude $variable="ss-icon-plus" size="14"/>
+			</$button>
+		<%endif%>
 	</div>
 </nav>
 <%endif%>

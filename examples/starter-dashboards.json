@@ -1,7 +1,7 @@
 [
   {
     "title": "Knowledge Index",
-    "tags": "$:/tags/Pinned $:/tags/Slipstream/BottomBar Wide",
+    "tags": "$:/tags/Pinned Wide",
     "caption": "Index",
     "ss-icon": "🗂️",
     "page-width": "wide",
@@ -17,10 +17,24 @@
   },
   {
     "title": "Task & Project Tracker",
-    "tags": "$:/tags/Pinned $:/tags/Slipstream/BottomBar Wide",
+    "tags": "$:/tags/Pinned Wide",
     "caption": "Tasks",
     "ss-icon": "✅",
     "page-width": "wide",
     "text": "<$ss.hero title=\"Task Overview\" subtitle=\"A lightweight task tracker built with standard tags and cards\"/>\n<$ss.grid min=\"240px\">\n<$list filter=\"[all[tiddlers]tag[Task]!tag[Done]sort[priority]]\">\n<$ss.card badge={{!!priority}} accent={{!!accent}}>\n<$checkbox tag=\"Done\"> ''<$link to={{!!title}}><$text text={{!!title}}/></$link>''</$checkbox>\n<div style=\"margin-top: 6px;\"><$text text={{!!description}}/></div>\n</$ss.card>\n</$list>\n</$ss.grid>"
+  },
+  {
+    "title": "$:/slipstream/shortcuts/index",
+    "tags": "$:/tags/Slipstream/BottomBar",
+    "caption": "Index",
+    "ss-placement": "sheet",
+    "text": "<$button to=\"Knowledge Index\" class=\"mn-pill-btn\" tooltip=\"Open Knowledge Index\">🗂️ Index</$button>"
+  },
+  {
+    "title": "$:/slipstream/shortcuts/tasks",
+    "tags": "$:/tags/Slipstream/BottomBar",
+    "caption": "Tasks",
+    "ss-placement": "sheet",
+    "text": "<$button to=\"Task & Project Tracker\" class=\"mn-pill-btn\" tooltip=\"Open Task & Project Tracker\">✅ Tasks</$button>"
   }
 ]

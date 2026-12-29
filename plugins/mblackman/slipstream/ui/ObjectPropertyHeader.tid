@@ -4,18 +4,99 @@ list-after: $:/core/ui/ViewTemplate/subtitle
 type: text/vnd.tiddlywiki
 
 \whitespace trim
+\function .props-style() [{$:/config/slipstream/properties-style}trim[]lowercase[]regexp[^(pills|drawer|off)$]] ~[[pills]]
 \function .prop-fields(tid) [<tid>get[ss-fields]!is[blank]] ~[<tid>get[mn-fields]!is[blank]] ~[{$:/config/slipstream/default-property-fields}!is[blank]else[status priority mood rating media-type creator due-date]]
 \function .present-prop-fields(tid) [.prop-fields<tid>enlist-input[]] :filter[<tid>get<currentTiddler>trim[]!is[blank]]
+\function .drawer-prop-fields(tid) [.present-prop-fields<tid>] [<tid>fields[]!match[text]!match[title]!match[created]!match[modified]!match[bag]!match[revision]!match[type]!match[list]!match[tags]!match[caption]!match[ss-fields]!match[mn-fields]!match[ss-icon]!match[mn-icon]!match[icon]!match[page-width]!match[font-style]!match[order]sort[title]] +[unique[]]
 
-<%if [{$:/layout}match[$:/plugins/mblackman/slipstream/ui/Layout]then<currentTiddler>] :filter[.present-prop-fields<currentTiddler>limit[1]] %>
-	<div class="mn-object-prop-bar">
-		<$list filter="[.present-prop-fields<currentTiddler>]" variable="propField">
-			<$ss.prop-pill
-				tiddler=<<currentTiddler>>
-				field=<<propField>>
-				type={{{ [[$:/config/slipstream/field-types/]addsuffix<propField>get[text]!is[blank]else[auto]] }}}
-				values={{{ [[$:/config/slipstream/field-options/]addsuffix<propField>get[text]] }}}
-			/>
-		</$list>
-	</div>
+\procedure drawer-add-prop-actions(targetTid, nameTid, valTid)
+<$let propName={{{ [<nameTid>get[text]trim[]] }}} propVal={{{ [<valTid>get[text]trim[]] }}}>
+	<%if [<propName>!is[blank]] %>
+		<$action-setfield $tiddler=<<targetTid>> $field=<<propName>> $value=<<propVal>>/>
+		<$action-setfield $tiddler=<<nameTid>> text="" $timestamp="no"/>
+		<$action-setfield $tiddler=<<valTid>> text="" $timestamp="no"/>
+	<%endif%>
+</$let>
+\end
+
+\import [subfilter{$:/core/config/GlobalImportFilter}]
+
+<%if [{$:/layout}match[$:/plugins/mblackman/slipstream/ui/Layout]then<currentTiddler>!is[blank]!has[draft.of]] %>
+	<$let targetTid=<<currentTiddler>> propStyle=<<.props-style>>>
+		<%if [<propStyle>match[pills]] :filter[.present-prop-fields<targetTid>limit[1]] %>
+			<div class="mn-object-prop-bar">
+				<$list filter="[.present-prop-fields<targetTid>]" variable="propField">
+					<$ss.prop-pill
+						tiddler=<<targetTid>>
+						field=<<propField>>
+						type={{{ [[$:/config/slipstream/field-types/]addsuffix<propField>get[text]!is[blank]else[auto]] }}}
+						values={{{ [[$:/config/slipstream/field-options/]addsuffix<propField>get[text]] }}}
+					/>
+				</$list>
+			</div>
+		<%elseif [<propStyle>match[drawer]] %>
+			<$let
+				drawerCount={{{ [.drawer-prop-fields<targetTid>count[]] }}}
+				isReadOnly={{{ [{$:/status/IsReadOnly}match[yes]then[yes]else[no]] }}}
+				canShowDrawer={{{ [<drawerCount>compare:number:gt[0]then[yes]] ~[<isReadOnly>!match[yes]then<targetTid>!is[system]!is[shadow]then[yes]] ~[[no]] }}}
+			>
+				<%if [<canShowDrawer>match[yes]] %>
+					<$qualify name="drawerNameTid" title="$:/temp/slipstream/drawer-prop-name">
+						<$qualify name="drawerValTid" title="$:/temp/slipstream/drawer-prop-value">
+							<div class="mn-props-drawer">
+								<$ss.collapse title="Properties" badge=<<drawerCount>> open="no" class="mn-props-drawer-collapse">
+									<%if [<drawerCount>compare:number:gt[0]] %>
+										<div class="mn-props-drawer-grid">
+											<$list filter="[.drawer-prop-fields<targetTid>]" variable="propField">
+												<div class="mn-props-drawer-key"><$text text=<<propField>>/></div>
+												<div class="mn-props-drawer-val">
+													<$transclude $variable="ss-prop-input" tiddler=<<targetTid>> field=<<propField>>/>
+												</div>
+											</$list>
+										</div>
+									<%endif%>
+									<%if [<isReadOnly>!match[yes]] %>
+										<div class="mn-props-drawer-add">
+											<$keyboard key="Enter" actions="""<$transclude $variable="drawer-add-prop-actions" targetTid=<<targetTid>> nameTid=<<drawerNameTid>> valTid=<<drawerValTid>>/>""" class="mn-keyboard-contents">
+												<$edit-text
+													tiddler=<<drawerNameTid>>
+													field="text"
+													tag="input"
+													type="text"
+													placeholder="Property name..."
+													aria-label="New property name"
+													class="mn-prop-input mn-props-drawer-add-name"
+													default=""
+												/>
+											</$keyboard>
+											<$keyboard key="Enter" actions="""<$transclude $variable="drawer-add-prop-actions" targetTid=<<targetTid>> nameTid=<<drawerNameTid>> valTid=<<drawerValTid>>/>""" class="mn-keyboard-contents">
+												<$edit-text
+													tiddler=<<drawerValTid>>
+													field="text"
+													tag="input"
+													type="text"
+													placeholder="Value..."
+													aria-label="New property value"
+													class="mn-prop-input mn-props-drawer-add-val"
+													default=""
+												/>
+											</$keyboard>
+											<$button
+												actions="""<$transclude $variable="drawer-add-prop-actions" targetTid=<<targetTid>> nameTid=<<drawerNameTid>> valTid=<<drawerValTid>>/>"""
+												class="mn-pill-btn mn-props-drawer-add-btn"
+												tooltip="Add property"
+												aria-label="Add property"
+											>
+												<$transclude $variable="ss-icon-plus" size="12"/><span>Add</span>
+											</$button>
+										</div>
+									<%endif%>
+								</$ss.collapse>
+							</div>
+						</$qualify>
+					</$qualify>
+				<%endif%>
+			</$let>
+		<%endif%>
+	</$let>
 <%endif%>

@@ -1,0 +1,5 @@
+title: $:/plugins/mblackman/slipstream/ui/WideClassFilter
+tags: $:/tags/ClassFilters/TiddlerTemplate
+type: text/vnd.tiddlywiki
+
+[{$:/layout}match[$:/plugins/mblackman/slipstream/ui/Layout]then<..currentTiddler>] :filter[subfilter{$:/config/slipstream/wide-filter}match<currentTiddler>] [{$:/layout}match[$:/plugins/mblackman/slipstream/ui/Layout]then<..currentTiddler>tag[Wide]] [{$:/layout}match[$:/plugins/mblackman/slipstream/ui/Layout]then<..currentTiddler>field:page-width[wide]] +[!is[blank]limit[1]then[mn-tiddler-wide]]

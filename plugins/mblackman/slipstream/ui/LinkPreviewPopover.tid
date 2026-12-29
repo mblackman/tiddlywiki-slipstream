@@ -6,6 +6,7 @@ type: text/vnd.tiddlywiki
 
 \function .preview-breakpoint() [{$:/config/slipstream/mobile-breakpoint}!is[blank]else[1024]]
 \function .preview-is-mobile() [{$:/info/browser/window/system/main/client/width}!is[blank]compare:number:lt<.preview-breakpoint>then[yes]else[no]]
+\function .preview-is-split-viewport() [{$:/info/browser/window/system/main/client/width}!is[blank]else[1440]compare:number:gteq[1024]then[yes]else[no]]
 \function .preview-target() [{$:/temp/volatile/slipstream/hover-preview}trim[]]
 \function .preview-exists(tid) [all[shadows+tiddlers]match<tid>then[yes]else[no]]
 \function .is-wide-preview(tid) [<tid>tag[Wide]then[yes]] ~[<tid>field:page-width[wide]then[yes]] ~[[no]]
@@ -39,8 +40,8 @@ type: text/vnd.tiddlywiki
 \procedure open-hover-preview-split()
 <$action-setfield $tiddler="$:/state/slipstream/split-open" text="yes" $timestamp="no"/>
 <$action-setfield $tiddler="$:/state/slipstream/split-tiddler" text=<<previewTid>> $timestamp="no"/>
-<$action-setfield $tiddler="$:/state/slipstream/split-picker" text="no" $timestamp="no"/>
-<$action-setfield $tiddler="$:/state/slipstream/active-pane" text="secondary" $timestamp="no"/>
+<$action-setfield $tiddler="$:/temp/slipstream/split-picker" text="no" $timestamp="no"/>
+<$action-setfield $tiddler="$:/temp/slipstream/active-pane" text="secondary" $timestamp="no"/>
 <<close-hover-preview>>
 \end
 
@@ -51,11 +52,10 @@ type: text/vnd.tiddlywiki
 <%if [.preview-is-mobile[]match[no]] :and[.preview-target[]!is[blank]] %>
 	<$let previewTid=<<.preview-target>> tv-wikilinks="no">
 		<%if [.preview-exists<previewTid>match[yes]] %>
-			<aside
+			<div
 				class="mn-link-preview-popover"
-				role="dialog"
-				aria-modal="false"
-				aria-labelledby="mn-link-preview-title"
+				role="region"
+				aria-label="Link preview"
 				data-preview-tiddler=<<previewTid>>
 			>
 				<header class="mn-link-preview-header">
@@ -65,15 +65,17 @@ type: text/vnd.tiddlywiki
 						</span>
 					</div>
 					<div class="mn-link-preview-actions">
-						<$button
-							class="tc-btn-invisible mn-link-preview-btn"
-							tooltip="Open in Split View"
-							aria-label="Open in Split View"
-							actions=<<open-hover-preview-split>>
-						>
-							<$transclude $variable="ss-icon-split-pane" size="14"/>
-							<span class="mn-link-preview-btn-label">Split</span>
-						</$button>
+						<%if [.preview-is-split-viewport[]match[yes]] %>
+							<$button
+								class="tc-btn-invisible mn-link-preview-btn"
+								tooltip="Open in Split View"
+								aria-label="Open in Split View"
+								actions=<<open-hover-preview-split>>
+							>
+								<$transclude $variable="ss-icon-split-pane" size="14"/>
+								<span class="mn-link-preview-btn-label">Split</span>
+							</$button>
+						<%endif%>
 						<$button
 							class="tc-btn-invisible mn-link-preview-btn"
 							tooltip="Open note"
@@ -130,7 +132,7 @@ type: text/vnd.tiddlywiki
 						</$tiddler>
 					<%endif%>
 				</div>
-			</aside>
+			</div>
 		<%endif%>
 	</$let>
 <%endif%>

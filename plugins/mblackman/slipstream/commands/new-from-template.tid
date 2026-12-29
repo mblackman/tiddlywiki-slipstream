@@ -1,0 +1,27 @@
+title: $:/plugins/mblackman/slipstream/commands/new-from-template
+tags: $:/tags/Slipstream/Command
+caption: New Note from Template
+description: Create a new note from a template tagged $:/tags/Slipstream/Template or $:/tags/Template
+category: Note
+condition: [all[shadows+tiddlers]tag[$:/tags/Slipstream/Template]!has[draft.of]] [all[shadows+tiddlers]tag[$:/tags/Template]!has[draft.of]] +[limit[1]] :filter[{$:/status/IsReadOnly}!match[yes]then[yes]]
+icon: $:/core/images/new-button
+type: text/vnd.tiddlywiki
+
+\whitespace trim
+<$set name="allTemplates" filter="[all[shadows+tiddlers]tag[$:/tags/Slipstream/Template]!has[draft.of]] [all[shadows+tiddlers]tag[$:/tags/Template]!has[draft.of]] +[unique[]sort[title]]">
+	<%if [enlist<allTemplates>count[]match[1]] :filter[{$:/status/IsReadOnly}!match[yes]then[yes]] %>
+		<$let
+			templateTid={{{ [enlist<allTemplates>first[]] }}}
+			cleanedTags={{{ [<templateTid>tags[]] -[[$:/tags/Slipstream/Template]] -[[$:/tags/Template]] +[format:titlelist[]join[ ]] }}}
+		>
+			<$action-sendmessage
+				$message="tm-new-tiddler"
+				$names="[<templateTid>fields[]] -title -created -modified -creator -modifier -tags -draft.of -draft.title -caption"
+				$values="[<templateTid>fields[]] -title -created -modified -creator -modifier -tags -draft.of -draft.title -caption :map[<templateTid>get<currentTiddler>]"
+				tags=<<cleanedTags>>
+			/>
+		</$let>
+	<%elseif [enlist<allTemplates>count[]compare:number:gt[1]] :filter[{$:/status/IsReadOnly}!match[yes]then[yes]] %>
+		<$action-setfield $tiddler="$:/temp/slipstream/template-picker" text="open" $timestamp="no"/>
+	<%endif%>
+</$set>

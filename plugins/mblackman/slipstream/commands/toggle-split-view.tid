@@ -5,17 +5,19 @@ description: Open or close the side-by-side Split View pane on desktop
 category: Workspace
 shortcut: Alt+\
 icon: $:/core/images/storyview-classic
+condition: [{$:/info/browser/window/system/main/client/width}!is[blank]else[1440]compare:number:gteq[1024]]
 type: text/vnd.tiddlywiki
 
 \whitespace trim
-<%if [{$:/state/slipstream/split-open}match[yes]] :or[{$:/state/slipstream/split-tiddler}trim[]!is[blank]] %>
+<%if [{$:/state/slipstream/split-open}match[yes]] :or[{$:/state/slipstream/split-open}!match[no]then{$:/state/slipstream/split-tiddler}trim[]!is[blank]] %>
 	<$action-setfield $tiddler="$:/state/slipstream/split-open" text="" $timestamp="no"/>
 	<$action-setfield $tiddler="$:/state/slipstream/split-tiddler" text="" $timestamp="no"/>
-	<$action-setfield $tiddler="$:/state/slipstream/split-picker" text="no" $timestamp="no"/>
-	<$action-setfield $tiddler="$:/state/slipstream/active-pane" text="primary" $timestamp="no"/>
+	<$action-setfield $tiddler="$:/temp/slipstream/split-picker" text="no" $timestamp="no"/>
+	<$action-setfield $tiddler="$:/temp/slipstream/split-preview-draft" text="" $timestamp="no"/>
+	<$action-setfield $tiddler="$:/temp/slipstream/active-pane" text="primary" $timestamp="no"/>
 	<$action-setfield $tiddler="$:/temp/volatile/slipstream/split-search" text="" $timestamp="no"/>
 <%else%>
 	<$action-setfield $tiddler="$:/state/slipstream/split-open" text="yes" $timestamp="no"/>
-	<$action-setfield $tiddler="$:/state/slipstream/split-picker" text="yes" $timestamp="no"/>
-	<$action-setfield $tiddler="$:/state/slipstream/active-pane" text="secondary" $timestamp="no"/>
+	<$action-setfield $tiddler="$:/temp/slipstream/split-picker" text="yes" $timestamp="no"/>
+	<$action-setfield $tiddler="$:/temp/slipstream/active-pane" text="secondary" $timestamp="no"/>
 <%endif%>

@@ -14,27 +14,27 @@ created: 20261016120000000
 
 <$ss.grid min="280px">
 
-<$ss.card title="Welcome to Slipstream" to="Welcome to Slipstream" badge="Overview" accent="var(--tpc-primary)">
+<$ss.card title="Welcome to Slipstream" to="Welcome to Slipstream" badge="Overview" accent="var(--suite-accent)">
 <p>Introduction to the Slipstream 3-column workspace, responsive views, and design philosophy.</p>
 </$ss.card>
 
-<$ss.card title="Writing & Typography" to="Writing & Typography" badge="Reading" accent="var(--tpc-accent, #3b82f6)">
+<$ss.card title="Writing & Typography" to="Writing & Typography" badge="Reading" accent="var(--suite-status-info-accent)">
 <p>Prose comfort at 72ch width, formatting examples, and live outline extraction in the inspector.</p>
 </$ss.card>
 
-<$ss.card title="Slipstream UI Primitives" to="Slipstream UI Primitives" badge="Toolkit" accent="var(--tpc-secondary, #10b981)">
+<$ss.card title="Slipstream UI Primitives" to="Slipstream UI Primitives" badge="Toolkit" accent="var(--suite-status-success-accent)">
 <p>Interactive reference for hero banners, responsive grids, cards, property pills, and progress bars.</p>
 </$ss.card>
 
-<$ss.card title="Connecting Ideas & Backlinks" to="Connecting Ideas & Backlinks" badge="Structure" accent="var(--tpc-warning, #f59e0b)">
+<$ss.card title="Connecting Ideas & Backlinks" to="Connecting Ideas & Backlinks" badge="Structure" accent="var(--suite-status-warning-accent)">
 <p>How bidirectional linking and the Right Context Inspector power discovery and knowledge graphs.</p>
 </$ss.card>
 
-<$ss.card title="Customizing Slipstream" to="Customizing Slipstream" badge="Config" accent="var(--tpc-muted, #64748b)">
+<$ss.card title="Customizing Slipstream" to="Customizing Slipstream" badge="Config" accent="var(--suite-fg-muted)">
 <p>Learn how to pin your favorite notes, create inspector tabs, and configure widths and palettes.</p>
 </$ss.card>
 
-<$ss.card title="Bundled Plugin Docs" to="$:/plugins/mblackman/slipstream/docs" badge="Plugin" accent="var(--tpc-primary)">
+<$ss.card title="Bundled Plugin Docs" to="$:/plugins/mblackman/slipstream/docs" badge="Plugin" accent="var(--suite-accent)">
 <p>Complete reference manual packaged inside the plugin and available in all installs. See [[Bundled Plugin Docs|$:/plugins/mblackman/slipstream/docs]].</p>
 </$ss.card>
 
@@ -49,7 +49,7 @@ Below is a dynamic query using `<$list>` and `<$ss.grid>` displaying all notes t
 <$ss.grid min="260px">
 <$list filter="[tag[Guide]sort[title]]">
 <$ss.card title={{!!title}} to={{!!title}} badge={{!!caption}}>
-<div style="font-size: 0.88rem; color: var(--tpc-muted-foreground, #6b7280); line-height: 1.4;">
+<div style="font-size: 0.88rem; color: var(--suite-fg-muted); line-height: 1.4;">
 <$text text={{!!description}}/>
 </div>
 </$ss.card>

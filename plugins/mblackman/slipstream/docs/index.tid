@@ -29,23 +29,23 @@ type: text/vnd.tiddlywiki
 
 <$ss.grid min="260px">
 
-<$ss.card title="UI Primitives Reference" to="$:/plugins/mblackman/slipstream/docs/primitives" badge="Widgets" accent="var(--tpc-primary)">
-<p>Hero banners, responsive auto-fitting grids, content cards, property pills, and progress bars.</p>
+<$ss.card title="UI Primitives Reference" to="$:/plugins/mblackman/slipstream/docs/primitives" badge="Widgets" accent="var(--suite-accent)">
+<p>Hero banners, responsive grids, cards, typed property pills, callouts, disclosures, metrics, tabs, and styled transclusion embeds.</p>
 <$button class="mn-pill-btn" to="$:/plugins/mblackman/slipstream/docs/primitives">View Widgets &rarr;</$button>
 </$ss.card>
 
-<$ss.card title="Writing & Typography" to="$:/plugins/mblackman/slipstream/docs/writing" badge="Ergonomics" accent="var(--tpc-accent, #3b82f6)">
-<p>72ch reading column, outline extraction in the Right Inspector, fluid typography, and palettes.</p>
+<$ss.card title="Writing & Typography" to="$:/plugins/mblackman/slipstream/docs/writing" badge="Ergonomics" accent="var(--suite-status-info-accent)">
+<p>72ch reading column, Sans/Serif/Mono presets, live word stats, floating TOC minimap, Zen Mode, and code copy.</p>
 <$button class="mn-pill-btn" to="$:/plugins/mblackman/slipstream/docs/writing">View Guide &rarr;</$button>
 </$ss.card>
 
-<$ss.card title="Connections & Inspector" to="$:/plugins/mblackman/slipstream/docs/connections" badge="Discovery" accent="var(--tpc-secondary, #10b981)">
-<p>Dynamic backlink discovery, document outline navigation, and mobile zoomin action sheet.</p>
+<$ss.card title="Connections & Inspector" to="$:/plugins/mblackman/slipstream/docs/connections" badge="Discovery" accent="var(--suite-status-success-accent)">
+<p>Backlinks, transclusions, outgoing and missing links, Split View v1.2, history popover, and optional note footers.</p>
 <$button class="mn-pill-btn" to="$:/plugins/mblackman/slipstream/docs/connections">View Guide &rarr;</$button>
 </$ss.card>
 
-<$ss.card title="Customization Guide" to="$:/plugins/mblackman/slipstream/docs/customization" badge="Extensibility" accent="var(--tpc-warning, #f59e0b)">
-<p>Pinned left nav shortcuts, custom inspector tabs, wide breakout mode, and mobile bottom bar.</p>
+<$ss.card title="Customization Guide" to="$:/plugins/mblackman/slipstream/docs/customization" badge="Extensibility" accent="var(--suite-status-warning-accent)">
+<p>Pinned shortcuts, extension slots, NoteFooter, Templates, Properties Drawer, and customizable keyboard shortcuts.</p>
 <$button class="mn-pill-btn" to="$:/plugins/mblackman/slipstream/docs/customization">View Guide &rarr;</$button>
 </$ss.card>
 
@@ -55,8 +55,8 @@ type: text/vnd.tiddlywiki
 
 !! Browse Documentation
 
-<$macrocall
-  $name="tabs"
+<$transclude
+  $variable="tabs"
   tabsList="$:/plugins/mblackman/slipstream/docs/primitives $:/plugins/mblackman/slipstream/docs/writing $:/plugins/mblackman/slipstream/docs/connections $:/plugins/mblackman/slipstream/docs/customization"
   default="$:/plugins/mblackman/slipstream/docs/primitives"
   state="$:/state/tab/slipstream-docs"

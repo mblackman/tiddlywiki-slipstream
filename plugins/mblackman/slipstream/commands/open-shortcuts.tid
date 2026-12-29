@@ -8,4 +8,4 @@ icon: $:/core/images/help
 type: text/vnd.tiddlywiki
 
 \whitespace trim
-<$action-setfield $tiddler="$:/state/slipstream/shortcut-modal" text="open" $timestamp="no"/>
+<$action-setfield $tiddler="$:/temp/slipstream/shortcut-modal" text="yes" $timestamp="no"/>

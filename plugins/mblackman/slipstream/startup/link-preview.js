@@ -12,14 +12,23 @@ with viewport-clamped positioning and safe dwell/grace-period lifecycle.
 
 "use strict";
 
+var runtime;
+try {
+	runtime = require("$:/plugins/mblackman/slipstream/lib/runtime.js");
+} catch(e) {
+	runtime = require("../lib/runtime.js");
+}
+
 exports.name = "slipstream-link-preview";
 exports.after = ["story", "slipstream-sync-history"];
 exports.synchronous = true;
 
-var SLIPSTREAM_LAYOUT = "$:/plugins/mblackman/slipstream/ui/Layout";
-var PREVIEW_TIDDLER = "$:/temp/volatile/slipstream/hover-preview";
+var SLIPSTREAM_LAYOUT = runtime.SLIPSTREAM_LAYOUT;
+var KEYS = runtime.KEYS;
+var PREVIEW_TIDDLER = KEYS.HOVER_PREVIEW;
 var CONFIG_TIDDLER = "$:/config/slipstream/hover-preview-trigger";
-var EXCLUDED_CONTAINERS = ".mn-link-preview-popover, .mn-topbar, .mn-panel-left, .mn-desktop-tabbar";
+var EXCLUDED_CONTAINERS = ".mn-link-preview-popover, .mn-topbar, .mn-panel-left, .mn-desktop-tabbar, .tc-tiddler-edit-frame, .cm-editor, .tc-tiddler-preview-preview";
+var RESOLVED_LINK_SELECTOR = "a.tc-tiddlylink-resolves, a.tc-tiddlylink-resolved";
 var DEFAULT_DWELL_MS = 350;
 var MODIFIER_DWELL_MS = 60;
 var GRACE_HIDE_MS = 180;
@@ -30,18 +39,18 @@ var ANCHOR_GAP = 8;
 
 var dwellTimer = null;
 var hideTimer = null;
+var reclampRafId = null;
+var reclampTimerId = null;
+var reclampCancelWin = null;
 var activeLink = null;
 var hoveredLink = null;
 var activePreviewTitle = "";
 var listenersAttached = false;
+var boundDoc = null;
+var boundWiki = null;
+var wikiChangeListener = null;
 
-function isSlipstreamLayout(wiki) {
-	var w = wiki || (typeof $tw !== "undefined" ? $tw.wiki : null);
-	if(!w || typeof w.getTiddlerText !== "function") {
-		return false;
-	}
-	return (w.getTiddlerText("$:/layout") || "").trim() === SLIPSTREAM_LAYOUT;
-}
+var isSlipstreamLayout = runtime.isSlipstreamLayout;
 
 function isHoverCapablePointer(win) {
 	var wn = win || (typeof window !== "undefined" ? window : null);
@@ -96,14 +105,29 @@ function resolveLinkTitle(link) {
 	return (link.textContent || "").trim();
 }
 
+function hasResolvedLinkClass(link) {
+	return !!(link && link.classList && (
+		link.classList.contains("tc-tiddlylink-resolves") ||
+		link.classList.contains("tc-tiddlylink-resolved")
+	));
+}
+
 function isEligibleLink(link, wiki) {
 	if(!link || !link.classList) {
 		return false;
 	}
-	if(!link.classList.contains("tc-tiddlylink-resolved") || link.classList.contains("tc-tiddlylink-missing")) {
+	if(!hasResolvedLinkClass(link) || link.classList.contains("tc-tiddlylink-missing")) {
 		return false;
 	}
 	if(typeof link.closest !== "function") {
+		return false;
+	}
+	if(
+		(typeof link.hasAttribute === "function" && link.hasAttribute("data-tooltip")) ||
+		(typeof link.getAttribute === "function" && link.getAttribute("data-tooltip") !== null && link.getAttribute("data-tooltip") !== undefined) ||
+		link.classList.contains("tc-popup-handle") ||
+		link.closest("[data-tooltip], .tc-popup-handle")
+	) {
 		return false;
 	}
 	var shell = link.closest(".mn-app-shell");
@@ -200,9 +224,29 @@ function clearHideTimer() {
 	}
 }
 
+function clearReclampSchedule() {
+	if(reclampRafId !== null) {
+		var cancelFn = (reclampCancelWin && typeof reclampCancelWin.cancelAnimationFrame === "function")
+			? function(id) { reclampCancelWin.cancelAnimationFrame(id); }
+			: (typeof cancelAnimationFrame === "function" ? cancelAnimationFrame : null);
+		if(cancelFn) {
+			try {
+				cancelFn(reclampRafId);
+			} catch(e) {}
+		}
+		reclampRafId = null;
+		reclampCancelWin = null;
+	}
+	if(reclampTimerId !== null) {
+		clearTimeout(reclampTimerId);
+		reclampTimerId = null;
+	}
+}
+
 function closePreview(wiki) {
 	clearDwellTimer();
 	clearHideTimer();
+	clearReclampSchedule();
 	activeLink = null;
 	var w = wiki || (typeof $tw !== "undefined" ? $tw.wiki : null);
 	if(w && typeof w.setText === "function") {
@@ -264,8 +308,11 @@ function showPreviewForLink(link, wiki, win) {
 	w.setText(PREVIEW_TIDDLER, "text", undefined, title, { suppressTimestamp: true });
 
 	// Re-clamp once the newly mounted popover has its actual rendered dimensions
-	var schedule = typeof wn.requestAnimationFrame === "function" ? wn.requestAnimationFrame : function(fn) { setTimeout(fn, 16); };
-	schedule(function() {
+	clearReclampSchedule();
+	var runReclamp = function() {
+		reclampRafId = null;
+		reclampTimerId = null;
+		reclampCancelWin = null;
 		if(activeLink !== link || activePreviewTitle !== title) {
 			return;
 		}
@@ -285,7 +332,13 @@ function showPreviewForLink(link, wiki, win) {
 			);
 			applyPreviewCoords(shell, refined);
 		}
-	});
+	};
+	if(typeof wn.requestAnimationFrame === "function") {
+		reclampCancelWin = wn;
+		reclampRafId = wn.requestAnimationFrame(runReclamp);
+	} else {
+		reclampTimerId = setTimeout(runReclamp, 16);
+	}
 }
 
 function schedulePreviewForLink(link, delayMs) {
@@ -324,7 +377,7 @@ function handleMouseOver(event) {
 		return;
 	}
 
-	var link = target.closest("a.tc-tiddlylink-resolved");
+	var link = target.closest(RESOLVED_LINK_SELECTOR);
 	if(!link || !isEligibleLink(link)) {
 		return;
 	}
@@ -351,7 +404,7 @@ function handleMouseOut(event) {
 			if(related.closest(".mn-link-preview-popover")) {
 				return;
 			}
-			if(activeLink && related.closest("a.tc-tiddlylink-resolved") === activeLink) {
+			if(activeLink && related.closest(RESOLVED_LINK_SELECTOR) === activeLink) {
 				return;
 			}
 		}
@@ -359,11 +412,11 @@ function handleMouseOut(event) {
 		return;
 	}
 
-	var leavingLink = target.closest("a.tc-tiddlylink-resolved");
+	var leavingLink = target.closest(RESOLVED_LINK_SELECTOR);
 	if(!leavingLink) {
 		return;
 	}
-	if(related && typeof related.closest === "function" && related.closest("a.tc-tiddlylink-resolved") === leavingLink) {
+	if(related && typeof related.closest === "function" && related.closest(RESOLVED_LINK_SELECTOR) === leavingLink) {
 		return;
 	}
 	if(hoveredLink === leavingLink) {
@@ -421,9 +474,64 @@ function handleScroll(event) {
 	closePreview();
 }
 
+function attach(docOverride, wikiOverride) {
+	var d = docOverride || (typeof document !== "undefined" ? document : null);
+	var w = wikiOverride || (typeof $tw !== "undefined" ? $tw.wiki : null);
+	if(!d || listenersAttached) {
+		return;
+	}
+	listenersAttached = true;
+	boundDoc = d;
+	boundWiki = w;
+
+	d.addEventListener("mouseover", handleMouseOver, false);
+	d.addEventListener("mouseout", handleMouseOut, false);
+	d.addEventListener("keydown", handleKeyDown, true);
+	d.addEventListener("click", handleClick, true);
+	d.addEventListener("scroll", handleScroll, true);
+
+	if(w && typeof w.addEventListener === "function") {
+		wikiChangeListener = function(changes) {
+			if(!changes) {
+				return;
+			}
+			if(changes["$:/layout"] || changes["$:/StoryList"] || changes["$:/HistoryList"]) {
+				if(activePreviewTitle || dwellTimer) {
+					closePreview(w);
+				}
+			} else if(changes[CONFIG_TIDDLER] && getTriggerMode(w) === "off") {
+				closePreview(w);
+			}
+		};
+		w.addEventListener("change", wikiChangeListener);
+	}
+}
+
+function detach(wikiOverride) {
+	var w = wikiOverride || boundWiki || (typeof $tw !== "undefined" ? $tw.wiki : null);
+	if(listenersAttached && boundDoc) {
+		boundDoc.removeEventListener("mouseover", handleMouseOver, false);
+		boundDoc.removeEventListener("mouseout", handleMouseOut, false);
+		boundDoc.removeEventListener("keydown", handleKeyDown, true);
+		boundDoc.removeEventListener("click", handleClick, true);
+		boundDoc.removeEventListener("scroll", handleScroll, true);
+	}
+	if(wikiChangeListener && boundWiki && typeof boundWiki.removeEventListener === "function") {
+		boundWiki.removeEventListener("change", wikiChangeListener);
+	}
+	wikiChangeListener = null;
+	boundDoc = null;
+	boundWiki = null;
+	listenersAttached = false;
+	hoveredLink = null;
+	closePreview(w);
+}
+
 exports.PREVIEW_TIDDLER = PREVIEW_TIDDLER;
 exports.CONFIG_TIDDLER = CONFIG_TIDDLER;
 exports.EXCLUDED_CONTAINERS = EXCLUDED_CONTAINERS;
+exports.RESOLVED_LINK_SELECTOR = RESOLVED_LINK_SELECTOR;
+exports.hasResolvedLinkClass = hasResolvedLinkClass;
 exports.DEFAULT_DWELL_MS = DEFAULT_DWELL_MS;
 exports.GRACE_HIDE_MS = GRACE_HIDE_MS;
 exports.isSlipstreamLayout = isSlipstreamLayout;
@@ -433,31 +541,17 @@ exports.resolveLinkTitle = resolveLinkTitle;
 exports.isEligibleLink = isEligibleLink;
 exports.computeClampedPosition = computeClampedPosition;
 exports.closePreview = closePreview;
+exports.attach = attach;
+exports.detach = detach;
 
 exports.startup = function() {
 	if(!$tw.browser || typeof document === "undefined" || typeof window === "undefined") {
 		return;
 	}
-	if(listenersAttached) {
-		return;
-	}
-	listenersAttached = true;
-
-	document.addEventListener("mouseover", handleMouseOver, false);
-	document.addEventListener("mouseout", handleMouseOut, false);
-	document.addEventListener("keydown", handleKeyDown, true);
-	document.addEventListener("click", handleClick, true);
-	document.addEventListener("scroll", handleScroll, true);
-
-	$tw.wiki.addEventListener("change", function(changes) {
-		if(changes["$:/layout"] || changes["$:/StoryList"] || changes["$:/HistoryList"]) {
-			if(activePreviewTitle || dwellTimer) {
-				closePreview($tw.wiki);
-			}
-		} else if(changes[CONFIG_TIDDLER] && getTriggerMode($tw.wiki) === "off") {
-			closePreview($tw.wiki);
-		}
-	});
+	runtime.onLayoutLifecycle({
+		attach: function() { attach(document, $tw.wiki); },
+		detach: function() { detach($tw.wiki); }
+	}, $tw.wiki);
 };
 
 })();

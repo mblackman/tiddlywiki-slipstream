@@ -45,13 +45,13 @@ The grid widget arranges cards or content blocks into a CSS Grid with narrow-vie
 !! Live Example
 
 <$ss.grid min="220px">
-  <$ss.card title="Component 1" badge="Alpha" accent="#3b82f6">
+  <$ss.card title="Component 1" badge="Alpha" accent="var(--suite-status-info-accent)">
     <p>Adaptive layout sizing.</p>
   </$ss.card>
-  <$ss.card title="Component 2" badge="Beta" accent="#10b981">
+  <$ss.card title="Component 2" badge="Beta" accent="var(--suite-status-success-accent)">
     <p>Flexible column flow.</p>
   </$ss.card>
-  <$ss.card title="Component 3" badge="Gamma" accent="#f59e0b">
+  <$ss.card title="Component 3" badge="Gamma" accent="var(--suite-status-warning-accent)">
     <p>Mobile-ready auto-wrap.</p>
   </$ss.card>
 </$ss.grid>
@@ -60,7 +60,7 @@ The grid widget arranges cards or content blocks into a CSS Grid with narrow-vie
 
 ```wikitext
 <$ss.grid min="220px">
-  <$ss.card title="Component 1" badge="Alpha" accent="#3b82f6">
+  <$ss.card title="Component 1" badge="Alpha" accent="var(--suite-status-info-accent)">
     <p>Adaptive layout sizing.</p>
   </$ss.card>
   ...
@@ -82,7 +82,7 @@ Cards provide a container with subtle border, background tint, rounded corners, 
 
 !! Live Example
 
-<$ss.card title="Custom Information Card" subtitle="Supports explicit headers, badges, and nested primitives" badge="Interactive" accent="var(--tpc-primary)">
+<$ss.card title="Custom Information Card" subtitle="Supports explicit headers, badges, and nested primitives" badge="Interactive" accent="var(--suite-accent)">
 <p>Cards accept any valid wikitext inside, including links, lists, or transcluded content.</p>
 <$ss.progress value="80" total="100" label="Resource Utilization" variant="accent"/>
 </$ss.card>
@@ -159,7 +159,7 @@ Pass `collapsible="yes"` to render a native `<details>` admonition block.
 </$ss.callout>
 
 <$ss.callout variant="warning" title="Layout Guardrail">
-All Slipstream primitives stay scoped under `.mn-app-shell` for zero CSS bleed.
+All Slipstream shell and core overrides stay strictly scoped under `.mn-app-shell` for zero CSS bleed, while `$ss.*` content primitives remain portable across layouts.
 </$ss.callout>
 
 <$ss.callout variant="danger" title="Critical Alert">

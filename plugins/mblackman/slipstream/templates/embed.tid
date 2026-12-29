@@ -1,0 +1,4 @@
+title: $:/plugins/mblackman/slipstream/templates/embed
+type: text/vnd.tiddlywiki
+
+<$ss.embed tiddler=<<currentTiddler>>/>

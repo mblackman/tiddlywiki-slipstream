@@ -15,12 +15,12 @@ Slipstream is designed to be deeply customizable using vanilla TiddlyWiki conven
 
 ! 1. Pinned Navigation Shortcuts
 
-You can pin your most important dashboards, indexes, or frequent notes directly to the **Left Navigation Rail**:
+You can pin your most important dashboards, indexes, or frequent notes directly to the ''Left Navigation Rail'':
 
 # Open any note you want to pin.
 # Add the tag `[[$:/tags/Pinned]]`.
 # (Optional) Add a `caption` field (for display text) and an `ss-icon` field (e.g. `🗂️`, `✍️`, `🌊`).
-# (Optional) Reorder your pinned list by dragging items directly in the Left Navigation sidebar, or clicking **Reorder** in the Pinned Shortcuts header (or in [[$:/plugins/mblackman/slipstream/settings]]) to move items with ↑ / ↓ buttons. Changes are automatically saved into `$:/tags/Pinned` and sync between devices.
+# (Optional) Reorder your pinned list by dragging items directly in the Left Navigation sidebar, or clicking ''Reorder'' in the Pinned Shortcuts header (or in [[$:/plugins/mblackman/slipstream/settings]]) to move items with ↑ / ↓ buttons. Changes are automatically saved into `$:/tags/Pinned` and sync between devices.
 
 Currently pinned in this wiki: [[Welcome to Slipstream]], [[Knowledge Base]], and [[Slipstream UI Primitives]].
 
@@ -42,8 +42,8 @@ The tiddler will immediately expand to `1120px` (controlled by `--mn-wide-width`
 
 Notice the `topic: Configuration` and `difficulty: Beginner` pills at the top of this note!
 
-* **Global Defaults**: Defined in [[$:/config/slipstream/default-property-fields]].
-* **Per-Note Override**: Add an `ss-fields` field containing a space-separated list of field names (e.g. `status priority due assignee`) to render those specific properties as pills on that note.
+* ''Global Defaults'': Defined in [[$:/config/slipstream/default-property-fields]].
+* ''Per-Note Override'': Add an `ss-fields` field containing a space-separated list of field names (e.g. `status priority due assignee`) to render those specific properties as pills on that note.
 
 ---
 
@@ -63,12 +63,12 @@ It will immediately appear as a new tab in the Right Inspector!
 
 ! 5. Native Palettes & Dark Mode
 
-Slipstream uses standard TiddlyWiki v5.4.0+ CSS design tokens (`--tpc-*` and `--tp-*`). When you switch palettes in [[$:/ControlPanel]] → **Palette** (such as Vanilla, Solarized, Gruvbox, or Nord), Slipstream seamlessly adapts its background, borders, buttons, and text colors.
+Slipstream uses standard TiddlyWiki v5.4.0+ CSS design tokens (`--tpc-*` and `--tp-*`). When you switch palettes in [[$:/ControlPanel]] → ''Palette'' (such as Vanilla, Solarized, Gruvbox, or Nord), Slipstream seamlessly adapts its background, borders, buttons, and text colors. You can also inspect or remap any Slipstream keyboard shortcut in [[$:/ControlPanel]] → ''Keyboard Shortcuts''.
 
 ---
 
 !! Further Exploration
 
-* [[Welcome to Slipstream]] — Overview of core workspace features
-* [[Knowledge Base]] — See pinned shortcuts and breakout layouts in action
-* [[Slipstream UI Primitives]] — Reference for building custom dashboards
+* [[Welcome to Slipstream]] - Overview of core workspace features
+* [[Knowledge Base]] - See pinned shortcuts and breakout layouts in action
+* [[Slipstream UI Primitives]] - Reference for building custom dashboards

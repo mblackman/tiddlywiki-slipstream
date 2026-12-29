@@ -1,0 +1,14 @@
+title: $:/plugins/mblackman/slipstream/commands/reopen-closed-note
+tags: $:/tags/Slipstream/Command
+caption: Reopen Closed Note
+description: Reopen the most recently closed note in the story river
+category: Navigation
+shortcut: Alt+Shift+T
+condition: [{$:/temp/slipstream/last-closed-tiddler}!is[blank]then[yes]]
+icon: $:/core/images/refresh-button
+type: text/vnd.tiddlywiki
+
+\whitespace trim
+<%if [{$:/temp/slipstream/last-closed-tiddler}!is[blank]] %>
+	<$action-sendmessage $message="tm-slipstream-reopen-closed"/>
+<%endif%>

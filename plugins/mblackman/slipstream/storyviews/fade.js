@@ -10,6 +10,13 @@ Smooth single-tiddler cross-fade story river view for mobile and compact viewpor
 
 "use strict";
 
+var runtime;
+try {
+	runtime = require("$:/plugins/mblackman/slipstream/lib/runtime.js");
+} catch(e) {
+	runtime = require("../lib/runtime.js");
+}
+
 // Standard Apple Fluid Decelerate curve for crisp, snappy mobile navigation
 var easing = "cubic-bezier(0.16, 1, 0.3, 1)";
 var scrollPositionsByTitle = Object.create(null);
@@ -23,6 +30,22 @@ var pendingRemovals = [];
 var globalNavigationToken = 0;
 var activeStoryView = null;
 var SWIPE_CUE_PX = 14;
+var SCROLL_CANCEL_KEYS = {
+	"PageDown": true,
+	"PageUp": true,
+	" ": true,
+	"Spacebar": true,
+	"ArrowDown": true,
+	"ArrowUp": true,
+	"Home": true,
+	"End": true
+};
+var windowListenersAttached = false;
+var boundWindow = null;
+var savedScrollRestoration = null;
+var hasSavedScrollRestoration = false;
+var lifecycleWiki = null;
+var lifecycleUnsubscribe = null;
 
 function consumeSwipeDirection() {
 	var dir = 0;
@@ -35,7 +58,7 @@ function consumeSwipeDirection() {
 
 // Modern mobile note apps (Obsidian, Apple Notes, Bear, Craft) use 120-150ms for note transitions
 function getAnimationDuration(wiki) {
-	if(typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+	if(runtime.prefersReducedMotion()) {
 		return 0;
 	}
 	var animDuration = $tw.utils.getAnimationDuration();
@@ -115,31 +138,29 @@ function scrollToPosition(top, smooth) {
 	}
 }
 
-function getSavedPosition(title) {
+function getSavedPosition(title, wiki) {
 	if(!title) {
 		return undefined;
 	}
 	if(typeof scrollPositionsByTitle[title] === "number") {
 		return scrollPositionsByTitle[title];
 	}
-	// Check if this is a draft of an existing tiddler
-	if(title.indexOf("Draft of '") === 0) {
-		var orig = title.substring(10, title.length - 1);
-		if(typeof scrollPositionsByTitle[orig] === "number") {
-			return scrollPositionsByTitle[orig];
-		}
+	// Check if this is a draft of an existing tiddler (handles numbered drafts like "Draft of 'My Note' 1")
+	var orig = runtime.getDraftBase(wiki, title);
+	if(orig && typeof scrollPositionsByTitle[orig] === "number") {
+		return scrollPositionsByTitle[orig];
 	}
 	return undefined;
 }
 
-function setSavedPosition(title, pos) {
+function setSavedPosition(title, pos, wiki) {
 	if(!title) {
 		return;
 	}
 	pos = Math.max(0, pos || 0);
 	scrollPositionsByTitle[title] = pos;
-	if(title.indexOf("Draft of '") === 0) {
-		var orig = title.substring(10, title.length - 1);
+	var orig = runtime.getDraftBase(wiki, title);
+	if(orig) {
 		scrollPositionsByTitle[orig] = pos;
 	}
 }
@@ -261,19 +282,96 @@ function scheduleScrollRestore(storyView, token, targetScroll, duration) {
 	}, Math.max(duration + 180, 320));
 }
 
-// Track active tiddler scroll position continuously on window scroll (no-op when fade view is inactive)
-if(typeof window !== "undefined") {
-	window.addEventListener("scroll", function() {
-		if(isNavigating || !activeStoryView || !activeStoryView.currentTiddlerTitle || !isFadeViewActive()) {
-			return;
-		}
-		setSavedPosition(activeStoryView.currentTiddlerTitle, getScrollTop());
-	}, { passive: true });
+function handleWindowScroll() {
+	if(isNavigating || !activeStoryView || !activeStoryView.currentTiddlerTitle || !isFadeViewActive()) {
+		return;
+	}
+	var activeWiki = activeStoryView.listWidget ? activeStoryView.listWidget.wiki : null;
+	setSavedPosition(activeStoryView.currentTiddlerTitle, getScrollTop(), activeWiki);
+}
 
-	// Cancel pending scroll restoration immediately on user interaction so iOS Safari never fights user scrolling
-	window.addEventListener("touchstart", cancelScrollRestoration, { passive: true });
-	window.addEventListener("wheel", cancelScrollRestoration, { passive: true });
-	window.addEventListener("pointerdown", cancelScrollRestoration, { passive: true });
+function handleKeydownCancelScroll(event) {
+	if(!isNavigating || !event) {
+		return;
+	}
+	if(SCROLL_CANCEL_KEYS[event.key] || event.code === "Space") {
+		cancelScrollRestoration();
+	}
+}
+
+function attachWindowListeners() {
+	if(windowListenersAttached || typeof window === "undefined" || typeof window.addEventListener !== "function") {
+		return;
+	}
+	windowListenersAttached = true;
+	boundWindow = window;
+	// Track active tiddler scroll position continuously on window scroll (no-op when fade view is inactive)
+	boundWindow.addEventListener("scroll", handleWindowScroll, { passive: true });
+	// Cancel pending scroll restoration immediately on user interaction so browsers never fight user scrolling
+	boundWindow.addEventListener("touchstart", cancelScrollRestoration, { passive: true });
+	boundWindow.addEventListener("wheel", cancelScrollRestoration, { passive: true });
+	boundWindow.addEventListener("pointerdown", cancelScrollRestoration, { passive: true });
+	boundWindow.addEventListener("keydown", handleKeydownCancelScroll, { passive: true });
+}
+
+function detachWindowListeners() {
+	if(!windowListenersAttached) {
+		return;
+	}
+	var win = boundWindow || (typeof window !== "undefined" ? window : null);
+	if(win && typeof win.removeEventListener === "function") {
+		win.removeEventListener("scroll", handleWindowScroll);
+		win.removeEventListener("touchstart", cancelScrollRestoration);
+		win.removeEventListener("wheel", cancelScrollRestoration);
+		win.removeEventListener("pointerdown", cancelScrollRestoration);
+		win.removeEventListener("keydown", handleKeydownCancelScroll);
+	}
+	boundWindow = null;
+	windowListenersAttached = false;
+}
+
+function restoreScrollRestoration() {
+	if(hasSavedScrollRestoration && typeof window !== "undefined" && window.history && "scrollRestoration" in window.history) {
+		try {
+			window.history.scrollRestoration = savedScrollRestoration || "auto";
+		} catch(e) {}
+	}
+	hasSavedScrollRestoration = false;
+	savedScrollRestoration = null;
+}
+
+function handleLayoutDetach() {
+	cancelPendingNavigation(activeStoryView);
+	detachWindowListeners();
+	restoreScrollRestoration();
+}
+
+function ensureLifecycleRegistered(wiki) {
+	if(!wiki) {
+		return;
+	}
+	if(lifecycleWiki === wiki && lifecycleUnsubscribe) {
+		if(runtime.isSlipstreamLayout(wiki)) {
+			attachWindowListeners();
+		}
+		return;
+	}
+	if(lifecycleUnsubscribe) {
+		try {
+			lifecycleUnsubscribe();
+		} catch(e) {}
+		lifecycleUnsubscribe = null;
+		lifecycleWiki = null;
+	}
+	lifecycleWiki = wiki;
+	lifecycleUnsubscribe = runtime.onLayoutLifecycle({
+		attach: function() {
+			attachWindowListeners();
+		},
+		detach: function() {
+			handleLayoutDetach();
+		}
+	}, wiki);
 }
 
 var FadeStoryView = function(listWidget) {
@@ -284,9 +382,14 @@ var FadeStoryView = function(listWidget) {
 
 	if(typeof window !== "undefined" && window.history && "scrollRestoration" in window.history) {
 		try {
+			if(!hasSavedScrollRestoration) {
+				savedScrollRestoration = window.history.scrollRestoration;
+				hasSavedScrollRestoration = true;
+			}
 			window.history.scrollRestoration = "manual";
 		} catch(e) {}
 	}
+	ensureLifecycleRegistered(this.listWidget ? this.listWidget.wiki : null);
 
 	// Determine active tiddler from $:/HistoryList!!current-tiddler first, falling back to history array
 	var historyTitle = this.listWidget.historyTitle;
@@ -349,12 +452,12 @@ FadeStoryView.prototype.navigateTo = function(historyInfo) {
 		return;
 	}
 
-	// If already currently displayed, scroll viewport to top smoothly and reset saved state to 0
+	// If already currently displayed, scroll viewport to top (respecting prefers-reduced-motion) and reset saved state to 0
 	if(targetElement === this.currentTiddlerDomNode && targetElement.style.display !== "none") {
 		cancelPendingNavigation(this);
 		isNavigating = false;
-		setSavedPosition(targetTitle, 0);
-		scrollToPosition(0, true);
+		setSavedPosition(targetTitle, 0, this.listWidget.wiki);
+		scrollToPosition(0, !runtime.prefersReducedMotion());
 		return;
 	}
 
@@ -363,11 +466,11 @@ FadeStoryView.prototype.navigateTo = function(historyInfo) {
 
 	// 1. Save scroll position of the outgoing tiddler before navigating away
 	if(this.currentTiddlerTitle) {
-		setSavedPosition(this.currentTiddlerTitle, getScrollTop());
+		setSavedPosition(this.currentTiddlerTitle, getScrollTop(), this.listWidget.wiki);
 	}
 
 	// 2. Determine target scroll position: keep saved place, or go to top (0) if no state saved
-	var savedPos = getSavedPosition(targetTitle);
+	var savedPos = getSavedPosition(targetTitle, this.listWidget.wiki);
 	var targetScroll = (typeof savedPos === "number") ? savedPos : 0;
 
 	var self = this,
@@ -499,9 +602,7 @@ FadeStoryView.prototype.remove = function(widget) {
 	var wiki = this.listWidget.wiki;
 	var closeTargetMode = wiki ? (wiki.getTiddlerText("$:/config/slipstream/close-tiddler-target", "previous") || "previous").trim() : "previous";
 	if(closeTargetMode !== "story" && wiki && this.listWidget.historyTitle) {
-		var closedBaseTitle = (closedTitle && closedTitle.indexOf("Draft of '") === 0)
-			? closedTitle.substring(10, closedTitle.length - 1)
-			: closedTitle;
+		var closedBaseTitle = (closedTitle && runtime.getDraftBase(wiki, closedTitle)) || closedTitle;
 		var historyList = wiki.getTiddlerDataCached(this.listWidget.historyTitle, []);
 		if(Array.isArray(historyList)) {
 			for(var h = historyList.length - 1; h >= 0; h--) {
@@ -511,8 +612,8 @@ FadeStoryView.prototype.remove = function(widget) {
 				}
 				var candidateIdx = this.listWidget.findListItem(0, hTitle);
 				if(candidateIdx === undefined) {
-					if(hTitle.indexOf("Draft of '") === 0) {
-						var origTitle = hTitle.substring(10, hTitle.length - 1);
+					var origTitle = runtime.getDraftBase(wiki, hTitle);
+					if(origTitle) {
 						if(origTitle !== closedTitle && origTitle !== closedBaseTitle) {
 							candidateIdx = this.listWidget.findListItem(0, origTitle);
 						}
@@ -520,6 +621,15 @@ FadeStoryView.prototype.remove = function(widget) {
 						var draftTitle = "Draft of '" + hTitle + "'";
 						if(draftTitle !== closedTitle) {
 							candidateIdx = this.listWidget.findListItem(0, draftTitle);
+						}
+						if(candidateIdx === undefined && this.listWidget && Array.isArray(this.listWidget.children)) {
+							for(var c = 0; c < this.listWidget.children.length; c++) {
+								var childTitle = this.listWidget.children[c].parseTreeNode && this.listWidget.children[c].parseTreeNode.itemTitle;
+								if(childTitle && childTitle !== closedTitle && runtime.getDraftBase(wiki, childTitle) === hTitle) {
+									candidateIdx = c;
+									break;
+								}
+							}
 						}
 					}
 				}
@@ -545,7 +655,7 @@ FadeStoryView.prototype.remove = function(widget) {
 			this.currentTiddlerDomNode = toWidgetDomNode;
 			this.currentTiddlerTitle = toWidgetTitle;
 			activeStoryView = this;
-			var savedPosImmediate = getSavedPosition(toWidgetTitle);
+			var savedPosImmediate = getSavedPosition(toWidgetTitle, wiki);
 			var toScrollImmediate = (typeof savedPosImmediate === "number") ? savedPosImmediate : 0;
 			removeElement();
 			isNavigating = false;
@@ -585,7 +695,7 @@ FadeStoryView.prototype.remove = function(widget) {
 		this.currentTiddlerTitle = toWidgetTitle;
 		activeStoryView = this;
 
-		var savedPos = getSavedPosition(toWidgetTitle);
+		var savedPos = getSavedPosition(toWidgetTitle, wiki);
 		var toScroll = (typeof savedPos === "number") ? savedPos : 0;
 
 		isNavigating = true;
@@ -629,12 +739,26 @@ FadeStoryView.getScrollTop = getScrollTop;
 FadeStoryView.getSavedPosition = getSavedPosition;
 FadeStoryView.setSavedPosition = setSavedPosition;
 FadeStoryView.cancelScrollRestoration = cancelScrollRestoration;
+FadeStoryView.handleKeydownCancelScroll = handleKeydownCancelScroll;
+FadeStoryView.attachWindowListeners = attachWindowListeners;
+FadeStoryView.detachWindowListeners = detachWindowListeners;
+FadeStoryView.restoreScrollRestoration = restoreScrollRestoration;
+FadeStoryView.detach = handleLayoutDetach;
 FadeStoryView.clearSavedPositions = function() {
 	cancelPendingNavigation(activeStoryView);
 	consumeSwipeDirection();
 	isNavigating = false;
 	scrollRestoreCancelled = false;
 	scrollPositionsByTitle = Object.create(null);
+	if(lifecycleUnsubscribe) {
+		try {
+			lifecycleUnsubscribe();
+		} catch(e) {}
+		lifecycleUnsubscribe = null;
+		lifecycleWiki = null;
+	} else {
+		handleLayoutDetach();
+	}
 };
 
 exports.fade = FadeStoryView;

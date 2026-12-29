@@ -3,6 +3,7 @@ tags: $:/tags/Slipstream/Command
 caption: New Note
 description: Create a new empty note
 category: Note
+condition: [{$:/status/IsReadOnly}!match[yes]then[yes]]
 icon: $:/core/images/new-button
 type: text/vnd.tiddlywiki
 

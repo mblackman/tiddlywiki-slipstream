@@ -5,55 +5,19 @@ type: text/vnd.tiddlywiki
 \procedure default-wide-filter() [tag[Wide]] [field:page-width[wide]]
 \function .wide-filter() [{$:/config/slipstream/wide-filter}!is[blank]else<default-wide-filter>]
 \function .active-tiddler() [list[$:/StoryList]match{$:/HistoryList!!current-tiddler}] ~[list[$:/StoryList]first[]]
-\function .is-draft() [.active-tiddler[]has[draft.of]then[yes]else[no]]
-\function .target-tiddler() [.active-tiddler[]get[draft.of]] ~[.active-tiddler[]]
-\function .is-wide() [.target-tiddler[]tag[Wide]then[yes]] ~[.target-tiddler[]field:page-width[wide]then[yes]] ~[.target-tiddler[]subfilter<.wide-filter>then[yes]else[no]]
-\function .is-split-open() [{$:/state/slipstream/split-open}match[yes]then[yes]] ~[{$:/state/slipstream/split-tiddler}trim[]!is[blank]then[yes]] ~[[no]]
-\function .is-zen() [{$:/state/slipstream/zen-mode}match[yes]then[yes]else[no]]
+\function .is-wide() [.active-tiddler[]tag[Wide]then[yes]] ~[.active-tiddler[]field:page-width[wide]then[yes]] ~[.active-tiddler[]subfilter<.wide-filter>match<.active-tiddler>then[yes]else[no]]
+\function .is-split-viewport() [{$:/info/browser/window/system/main/client/width}!is[blank]else[1440]compare:number:gteq[1024]then[yes]else[no]]
+\function .is-split-open() [{$:/state/slipstream/split-open}match[no]then[no]] ~[{$:/state/slipstream/split-open}match[yes]then[yes]] ~[{$:/state/slipstream/split-tiddler}trim[]!is[blank]then[yes]] ~[[no]]
+\function .is-zen() [{$:/temp/slipstream/zen-mode}match[yes]then[yes]else[no]]
 \function folded-state() [[$:/state/folded/]addsuffix<currentTiddler>]
-\procedure save-tiddler-actions()
-<$action-sendmessage $message="tm-save-tiddler" $param=<<currentTiddler>>/>
-\end
 \procedure slipstream-pinned-tiddler-bar()
-\define cancel-delete-tiddler-actions(message) <$action-sendmessage $message="tm-$message$-tiddler" $param=<<currentTiddler>>/>
-<%if [.active-tiddler[]!is[blank]] %>
+\function cancel-delete-tiddler-actions(message) [[<$action-sendmessage $message="tm-]] [<message>] [[-tiddler" $param=<<currentTiddler>>/>]] +[join[]]
+<%if [.active-tiddler[]!is[blank]!has[draft.of]] %>
 <$let activeTid=<<.active-tiddler>>>
 <div class={{{ [[mn-pinned-tiddler-bar mn-desktop-only]] [.is-wide[]match[yes]then[mn-pinned-wide]] +[join[ ]] }}}>
 	<div class="mn-pinned-tiddler-inner">
-		<%if [.is-draft[]match[yes]] %>
-			<!-- Draft / Edit Mode Header & Controls -->
-			<div class="mn-pinned-left">
-				<span class="mn-badge mn-pinned-draft-badge">Editing</span>
-				<$edit-text
-					tiddler=<<activeTid>>
-					field="draft.title"
-					class="mn-pinned-title-input tc-edit-texteditor"
-					placeholder="Note title..."
-				/>
-			</div>
-			<div class="mn-pinned-right">
-				<$tiddler tiddler=<<activeTid>>>
-					<$let
-						currentTiddler=<<activeTid>>
-						storyTiddler=<<activeTid>>
-						tv-config-toolbar-icons={{{ [{$:/config/Toolbar/Icons}!is[blank]else[yes]] }}}
-						tv-config-toolbar-text={{{ [{$:/config/Toolbar/Text}!is[blank]else[no]] }}}
-					>
-						<span class="tc-tiddler-controls tc-titlebar">
-							<$list filter="[all[shadows+tiddlers]tag[$:/tags/EditToolbar]!has[draft.of]]" variable="listItem">
-								<$let tv-config-toolbar-class={{{ [enlist<tv-config-toolbar-class>] [<listItem>encodeuricomponent[]addprefix[tc-btn-]] [<listItem>split[/]last[]addprefix[tc-btn-]] +[join[ ]] }}}>
-									<$reveal type="nomatch" state={{{ [[$:/config/EditToolbarButtons/Visibility/]addsuffix<listItem>] }}} text="hide">
-										<$transclude $tiddler=<<listItem>>/>
-									</$reveal>
-								</$let>
-							</$list>
-						</span>
-					</$let>
-				</$tiddler>
-			</div>
-		<%else%>
-			<!-- Reading Mode Header & Controls -->
-			<div class="mn-pinned-left">
+		<!-- Reading Mode Header & Controls -->
+		<div class="mn-pinned-left">
 				<%if [<activeTid>get[ss-icon]!is[blank]] %>
 					<span class="mn-pinned-icon"><$text text={{{ [<activeTid>get[ss-icon]] }}}/></span>
 				<%elseif [<activeTid>get[mn-icon]!is[blank]] %>
@@ -72,57 +36,61 @@ type: text/vnd.tiddlywiki
 				</$list>
 			</div>
 			<div class="mn-pinned-right">
-				<$button
-					class={{{ [[mn-pill-btn mn-wide-toggle-btn]] [.is-wide[]match[yes]then[mn-pill-btn-subtle-active]] +[join[ ]] }}}
-					tooltip={{{ [.is-wide[]match[yes]then[Switch to standard reading width]else[Expand note to wide layout]] }}}
-					aria-label="Toggle wide layout"
-					aria-pressed={{{ [.is-wide[]match[yes]then[true]else[false]] }}}
-				>
-					<%if [.is-wide[]match[yes]] %>
-						<$action-listops $tiddler=<<activeTid>> $tags="-[[Wide]]"/>
-						<%if [<activeTid>field:page-width[wide]] %>
-							<$action-deletefield $tiddler=<<activeTid>> page-width/>
+				<%if [{$:/status/IsReadOnly}!match[yes]] %>
+					<$button
+						class={{{ [[mn-pill-btn mn-wide-toggle-btn]] [.is-wide[]match[yes]then[mn-pill-btn-subtle-active]] +[join[ ]] }}}
+						tooltip={{{ [.is-wide[]match[yes]then[Switch to standard reading width]else[Expand note to wide layout]] }}}
+						aria-label="Toggle wide layout"
+						aria-pressed={{{ [.is-wide[]match[yes]then[true]else[false]] }}}
+					>
+						<%if [.is-wide[]match[yes]] %>
+							<$action-listops $tiddler=<<activeTid>> $tags="-[[Wide]]"/>
+							<%if [<activeTid>field:page-width[wide]] %>
+								<$action-deletefield $tiddler=<<activeTid>> page-width/>
+							<%endif%>
+						<%else%>
+							<$action-listops $tiddler=<<activeTid>> $tags="[[Wide]]"/>
 						<%endif%>
-					<%else%>
-						<$action-listops $tiddler=<<activeTid>> $tags="[[Wide]]"/>
-					<%endif%>
-					<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-						<polyline points="15 3 21 3 21 9"/>
-						<polyline points="9 21 3 21 3 15"/>
-						<line x1="21" y1="3" x2="14" y2="10"/>
-						<line x1="3" y1="21" x2="10" y2="14"/>
-					</svg>
-				</$button>
-				<$button
-					class={{{ [[mn-pill-btn mn-split-toggle-btn]] [.is-split-open[]match[yes]then[mn-pill-btn-subtle-active]] +[join[ ]] }}}
-					tooltip={{{ [.is-split-open[]match[yes]then[Close Split View (Alt+\)]else[Open Split View (Alt+\)]] }}}
-					aria-label={{{ [.is-split-open[]match[yes]then[Close Split]else[Open in Split]] }}}
-					aria-pressed={{{ [.is-split-open[]match[yes]then[true]else[false]] }}}
-				>
-					<%if [.is-split-open[]match[yes]] %>
-						<$action-setfield $tiddler="$:/state/slipstream/split-open" text="" $timestamp="no"/>
-						<$action-setfield $tiddler="$:/state/slipstream/split-tiddler" text="" $timestamp="no"/>
-						<$action-setfield $tiddler="$:/state/slipstream/split-picker" text="no" $timestamp="no"/>
-						<$action-setfield $tiddler="$:/state/slipstream/active-pane" text="primary" $timestamp="no"/>
-						<$action-setfield $tiddler="$:/temp/volatile/slipstream/split-search" text="" $timestamp="no"/>
-					<%else%>
-						<$action-setfield $tiddler="$:/state/slipstream/split-open" text="yes" $timestamp="no"/>
-						<$action-setfield $tiddler="$:/state/slipstream/split-picker" text="yes" $timestamp="no"/>
-						<$action-setfield $tiddler="$:/state/slipstream/active-pane" text="secondary" $timestamp="no"/>
-					<%endif%>
-					<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-						<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
-						<line x1="12" y1="3" x2="12" y2="21"/>
-					</svg>
-				</$button>
+						<svg class="mn-svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<polyline points="15 3 21 3 21 9"/>
+							<polyline points="9 21 3 21 3 15"/>
+							<line x1="21" y1="3" x2="14" y2="10"/>
+							<line x1="3" y1="21" x2="10" y2="14"/>
+						</svg>
+					</$button>
+				<%endif%>
+				<%if [.is-split-viewport[]match[yes]] %>
+					<$button
+						class={{{ [[mn-pill-btn mn-split-toggle-btn]] [.is-split-open[]match[yes]then[mn-pill-btn-subtle-active]] +[join[ ]] }}}
+						tooltip={{{ [.is-split-open[]match[yes]then[Close Split View (Alt+\)]else[Open Split View (Alt+\)]] }}}
+						aria-label={{{ [.is-split-open[]match[yes]then[Close Split]else[Open in Split]] }}}
+						aria-pressed={{{ [.is-split-open[]match[yes]then[true]else[false]] }}}
+					>
+						<%if [.is-split-open[]match[yes]] %>
+							<$action-setfield $tiddler="$:/state/slipstream/split-open" text="" $timestamp="no"/>
+							<$action-setfield $tiddler="$:/state/slipstream/split-tiddler" text="" $timestamp="no"/>
+							<$action-setfield $tiddler="$:/temp/slipstream/split-picker" text="no" $timestamp="no"/>
+							<$action-setfield $tiddler="$:/temp/slipstream/active-pane" text="primary" $timestamp="no"/>
+							<$action-setfield $tiddler="$:/temp/volatile/slipstream/split-search" text="" $timestamp="no"/>
+						<%else%>
+							<$action-setfield $tiddler="$:/state/slipstream/split-open" text="yes" $timestamp="no"/>
+							<$action-setfield $tiddler="$:/temp/slipstream/split-picker" text="yes" $timestamp="no"/>
+							<$action-setfield $tiddler="$:/temp/slipstream/active-pane" text="secondary" $timestamp="no"/>
+						<%endif%>
+						<svg class="mn-svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+							<line x1="12" y1="3" x2="12" y2="21"/>
+						</svg>
+					</$button>
+				<%endif%>
 				<$button
 					class={{{ [[mn-pill-btn mn-zen-toggle-btn]] [.is-zen[]match[yes]then[mn-pill-btn-subtle-active]] +[join[ ]] }}}
 					tooltip={{{ [.is-zen[]match[yes]then[Exit Zen Mode (Esc)]else[Enter Zen Mode (Alt+Shift+F)]] }}}
 					aria-label="Toggle Zen Mode"
 					aria-pressed={{{ [.is-zen[]match[yes]then[true]else[false]] }}}
 				>
-					<$action-setfield $tiddler="$:/state/slipstream/zen-mode" text={{{ [.is-zen[]match[yes]then[no]else[yes]] }}} $timestamp="no"/>
-					<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<$action-setfield $tiddler="$:/temp/slipstream/zen-mode" text={{{ [.is-zen[]match[yes]then[no]else[yes]] }}} $timestamp="no"/>
+					<svg class="mn-svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 						<path d="M8 3H5a2 2 0 0 0-2 2v3"/>
 						<path d="M21 8V5a2 2 0 0 0-2-2h-3"/>
 						<path d="M3 16v3a2 2 0 0 0 2 2h3"/>
@@ -130,22 +98,24 @@ type: text/vnd.tiddlywiki
 						<circle cx="12" cy="12" r="2"/>
 					</svg>
 				</$button>
-				<$button
-					class={{{ [[mn-pill-btn mn-pin-btn]] [<activeTid>tag[$:/tags/Pinned]then[mn-pill-btn-subtle-active]] +[join[ ]] }}}
-					tooltip={{{ [<activeTid>tag[$:/tags/Pinned]then[Unpin note from shortcuts]else[Pin note to shortcuts]] }}}
-					aria-label="Pin note"
-					aria-pressed={{{ [<activeTid>tag[$:/tags/Pinned]then[true]else[false]] }}}
-				>
-					<%if [<activeTid>tag[$:/tags/Pinned]] %>
-						<$action-listops $tiddler=<<activeTid>> $tags="-[[$:/tags/Pinned]]"/>
-						<$action-listops $tiddler="$:/tags/Pinned" $field="list" $subfilter="-[<activeTid>]"/>
-						<span style="color:var(--mn-accent);">★</span>
-					<%else%>
-						<$action-listops $tiddler=<<activeTid>> $tags="[[$:/tags/Pinned]]"/>
-						<$action-listops $tiddler="$:/tags/Pinned" $field="list" $subfilter="[<activeTid>]"/>
-						<span style="color:var(--mn-text-muted);">☆</span>
-					<%endif%>
-				</$button>
+				<%if [{$:/status/IsReadOnly}!match[yes]] %>
+					<$button
+						class={{{ [[mn-pill-btn mn-pin-btn]] [<activeTid>tag[$:/tags/Pinned]then[mn-pill-btn-subtle-active]] +[join[ ]] }}}
+						tooltip={{{ [<activeTid>tag[$:/tags/Pinned]then[Unpin note from shortcuts]else[Pin note to shortcuts]] }}}
+						aria-label="Pin note"
+						aria-pressed={{{ [<activeTid>tag[$:/tags/Pinned]then[true]else[false]] }}}
+					>
+						<%if [<activeTid>tag[$:/tags/Pinned]] %>
+							<$action-listops $tiddler=<<activeTid>> $tags="-[[$:/tags/Pinned]]"/>
+							<$action-listops $tiddler="$:/tags/Pinned" $field="list" $subfilter="-[<activeTid>]"/>
+							<span style="color:var(--mn-accent);">★</span>
+						<%else%>
+							<$action-listops $tiddler=<<activeTid>> $tags="[[$:/tags/Pinned]]"/>
+							<$action-listops $tiddler="$:/tags/Pinned" $field="list" $subfilter="[<activeTid>]"/>
+							<span style="color:var(--mn-text-muted);">☆</span>
+						<%endif%>
+					</$button>
+				<%endif%>
 				<$tiddler tiddler=<<activeTid>>>
 					<$let
 						targetTemplate={{{ [<currentTiddler>] :cascade[all[shadows+tiddlers]tag[$:/tags/StoryTiddlerTemplateFilter]!is[draft]get[text]] :and[has[title]else[$:/core/ui/ViewTemplate]] }}}
@@ -174,7 +144,6 @@ type: text/vnd.tiddlywiki
 					</$let>
 				</$tiddler>
 			</div>
-		<%endif%>
 	</div>
 </div>
 </$let>

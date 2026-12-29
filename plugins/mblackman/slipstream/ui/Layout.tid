@@ -12,26 +12,38 @@ type: text/vnd.tiddlywiki
 \function .is-left-open() [.is-mobile[]match[yes]] :then[{$:/state/slipstream/left-panel}match[yes]then[yes]else[no]] :else[{$:/state/slipstream/left-panel}match[no]then[no]else[yes]]
 \function .desktop-mode() [{$:/config/slipstream/desktop-mode}!is[blank]else[document]]
 \function .desktop-class() [.desktop-mode[]match[document]then[mn-desktop-document-mode]else[mn-desktop-river-mode]]
-\function .active-storyview() [{$:/config/slipstream/storyview-override}!is[blank]!match[auto]] ~[.is-mobile[]match[yes]then[fade]] ~[.desktop-mode[]match[document]then[fade]else[classic]]
+\function .core-storyview() [{$:/view}trim[]!is[blank]]
+\function .custom-core-storyview() [.core-storyview[]!match[classic]!match[fade]!match[slipstream-fade]]
+\function .active-storyview() [{$:/config/slipstream/storyview-override}trim[]match[use-core]then<.core-storyview>!is[blank]] ~[{$:/config/slipstream/storyview-override}trim[]match[use-core]then[classic]] ~[{$:/config/slipstream/storyview-override}trim[]!is[blank]!match[auto]!match[use-core]] ~[.custom-core-storyview[]] ~[.is-mobile[]match[yes]then[fade]] ~[.desktop-mode[]match[document]then[fade]else[classic]]
 \function .active-tiddler() [list[$:/StoryList]match{$:/HistoryList!!current-tiddler}] ~[list[$:/StoryList]first[]]
 \function .has-active-non-draft() [.active-tiddler[]!is[blank]!has[draft.of]then[yes]else[no]]
-\function .is-mobile-drawer-open() [.is-mobile[]match[yes]then{$:/state/slipstream/zen-mode}!match[yes]then{$:/state/slipstream/left-panel}match[yes]then[yes]else[no]]
-\function .is-mobile-sheet-open() [{$:/state/slipstream/mobile-context-sheet}match[open]then[yes]] ~[{$:/state/slipstream/mobile-search}match[open]then[yes]] ~[{$:/state/slipstream/mobile-action-sheet}match[open]then<.has-active-non-draft>match[yes]then[yes]] ~[[no]]
-\function .is-mobile-modal-open() [{$:/state/slipstream/zen-mode}match[yes]then[no]] ~[.is-mobile-drawer-open[]match[yes]then[yes]] ~[.is-mobile-sheet-open[]match[yes]then[yes]] ~[[no]]
+\function .toolbar-cond-eval(cond, tid) [<tid>] :filter[subfilter<cond>limit[1]]
+\function .toolbar-cond-pass(item, tid) [<item>get[condition]!is[blank]] :map[.toolbar-cond-eval<currentTiddler>,<tid>] +[!is[blank]]
+\function .toolbar-visible(item, tid) [<item>!has[condition]then[yes]] ~[.toolbar-cond-pass<item>,<tid>]
+\function .extra-edit-toolbar-items(tid) [all[shadows+tiddlers]tag[$:/tags/EditToolbar]!has[draft.of]] -[[$:/core/ui/Buttons/save]] -[[$:/core/ui/Buttons/cancel]] -[[$:/core/ui/Buttons/delete]] :filter[lookup:show[$:/config/EditToolbarButtons/Visibility/]!match[hide]] :filter[.toolbar-visible<currentTiddler>,<tid>]
+\function .has-extra-edit-actions() [.active-tiddler[]has[draft.of]] :filter[.extra-edit-toolbar-items<currentTiddler>limit[1]] +[limit[1]then[yes]else[no]]
+\function .is-mobile-drawer-open() [.is-mobile[]match[yes]then{$:/temp/slipstream/zen-mode}!match[yes]then{$:/state/slipstream/left-panel}match[yes]then[yes]else[no]]
+\function .is-mobile-sheet-open() [{$:/temp/slipstream/mobile-context-sheet}match[open]then[yes]] ~[{$:/temp/slipstream/mobile-search}match[open]then[yes]] ~[{$:/temp/slipstream/mobile-action-sheet}match[open]then<.has-active-non-draft>match[yes]then[yes]] ~[{$:/temp/slipstream/mobile-action-sheet}match[open]then<.has-extra-edit-actions>match[yes]then[yes]] ~[[no]]
+\function .is-mobile-modal-open() [{$:/temp/slipstream/zen-mode}match[yes]then[no]] ~[.is-mobile-drawer-open[]match[yes]then[yes]] ~[.is-mobile-sheet-open[]match[yes]then[yes]] ~[[no]]
 \function .normalize-width(val) [<val>trim[]search-replace:gi:regexp[p?x?$],[]regexp[^\d+(\.\d+)?$]compare:number:gteq[180]compare:number:lteq[650]addsuffix[px]]
-\function .left-width() [.normalize-width{$:/state/slipstream/left-width}] ~[.normalize-width{$:/config/slipstream/left-width}] ~[[272px]]
-\function .right-width() [.normalize-width{$:/state/slipstream/right-width}] ~[.normalize-width{$:/config/slipstream/right-width}] ~[[272px]]
-\function .is-split-viewport() [.is-mobile[]match[no]then{$:/info/browser/window/system/main/client/width}!is[blank]else[1440]compare:number:gteq[1200]then[yes]else[no]]
-\function .is-split-open() [{$:/state/slipstream/split-open}match[yes]then[yes]] ~[{$:/state/slipstream/split-tiddler}trim[]!is[blank]then[yes]] ~[[no]]
+\function .reading-width() [{$:/config/slipstream/reading-width}trim[]regexp[^\d+(\.\d+)?(px|rem|em|ch|vw|%)$]] ~[[840px]]
+\function .wide-width() [{$:/config/slipstream/wide-width}trim[]regexp[^\d+(\.\d+)?(px|rem|em|ch|vw|%)$]] ~[[1120px]]
+\function .left-width() [.normalize-width{$:/temp/slipstream/left-width}] ~[.normalize-width{$:/config/slipstream/left-width}] ~[[272px]]
+\function .right-width() [.normalize-width{$:/temp/slipstream/right-width}] ~[.normalize-width{$:/config/slipstream/right-width}] ~[[272px]]
+\function .viewport-width() [{$:/info/browser/window/system/main/client/width}!is[blank]else[1440]]
+\function .is-split-viewport() [.is-mobile[]match[no]then<.viewport-width>compare:number:gteq[1024]then[yes]else[no]]
+\function .is-split-open() [{$:/state/slipstream/split-open}match[no]then[no]] ~[{$:/state/slipstream/split-open}match[yes]then[yes]] ~[{$:/state/slipstream/split-tiddler}trim[]!is[blank]then[yes]] ~[[no]]
 \function .is-split-active() [.is-split-viewport[]match[yes]then<.is-split-open>match[yes]then[yes]else[no]]
-\function .is-secondary-focused() [.is-split-active[]match[yes]then{$:/state/slipstream/active-pane}match[secondary]then[yes]else[no]]
-\function .is-nav-alt() [<event-altKey>match[true]then[yes]] ~[<modifier>match[alt]then[yes]] ~[[no]]
-\function .split-ratio() [{$:/state/slipstream/split-ratio}trim[]search-replace[%],[]regexp[^\d+(\.\d+)?$]compare:number:gteq[30]compare:number:lteq[70]addsuffix[%]] ~[{$:/config/slipstream/split-ratio}trim[]search-replace[%],[]regexp[^\d+(\.\d+)?$]compare:number:gteq[30]compare:number:lteq[70]addsuffix[%]] ~[[50%]]
+\function .is-split-peek-mode() [.is-split-active[]match[yes]then<.viewport-width>compare:number:lt[1200]then[yes]else[no]]
+\function .is-secondary-focused() [.is-split-active[]match[yes]then{$:/temp/slipstream/active-pane}match[secondary]then[yes]else[no]]
+\function .split-ratio() [{$:/temp/slipstream/split-ratio}trim[]search-replace[%],[]regexp[^\d+(\.\d+)?$]compare:number:gteq[30]compare:number:lteq[70]addsuffix[%]] ~[{$:/config/slipstream/split-ratio}trim[]search-replace[%],[]regexp[^\d+(\.\d+)?$]compare:number:gteq[30]compare:number:lteq[70]addsuffix[%]] ~[[50%]]
 \function .pull-cond-pass(item, tid) [<item>has[condition]then<item>] :map[<tid>subfilter{!!condition}limit[1]] +[!is[blank]]
 \function .pull-visible(item, tid) [<item>!has[condition]then[yes]] ~[.pull-cond-pass<item>,<tid>]
 \function .visible-pull-actions(tid) [all[shadows+tiddlers]tag[$:/tags/Slipstream/PullAction]!has[draft.of]] :filter[.pull-visible<currentTiddler>,<tid>]
 \function .palette-scheme() [{$:/palette}trim[]get[color-scheme]match[dark]then[dark]else[light]]
-\function .container-classes() tc-page-container mn-app-shell [.is-left-open[]match[yes]then[mn-left-open]else[mn-left-collapsed]] [{$:/state/slipstream/right-panel}match[no]then[mn-right-collapsed]else[mn-right-open]] [.is-mobile[]match[yes]then[mn-is-mobile]else[mn-is-desktop]] [.is-mobile[]match[no]then<.desktop-class>] [[tc-page-view-]addsuffix<.active-storyview>] [{$:/state/slipstream/zen-mode}match[yes]then[mn-zen-mode]] [.is-split-active[]match[yes]then[mn-split-active]] +[join[ ]]
+\function .reading-font() [.ss-active-tiddler[]get[font-style]trim[]lowercase[]regexp[^(serif|sans|mono)$]] ~[{$:/config/slipstream/reading-font}trim[]lowercase[]regexp[^(serif|sans|mono)$]] ~[[sans]]
+\function .reading-scale() [{$:/config/slipstream/reading-scale}trim[]lowercase[]regexp[^(compact|default|comfortable|large)$]] ~[[default]]
+\function .container-classes() [all[shadows+tiddlers]tag[$:/tags/ClassFilters/PageTemplate]!is[draft]] :map:flat[subfilter{!!text}] tc-page-container mn-app-shell [[tc-language-]addsuffix<languageTitle>] [.is-left-open[]match[yes]then[mn-left-open]else[mn-left-collapsed]] [{$:/state/slipstream/right-panel}match[no]then[mn-right-collapsed]else[mn-right-open]] [.is-mobile[]match[yes]then[mn-is-mobile]else[mn-is-desktop]] [.is-mobile[]match[no]then<.desktop-class>] [[tc-page-view-]addsuffix<.active-storyview>] [{$:/temp/slipstream/zen-mode}match[yes]then[mn-zen-mode]] [.is-split-active[]match[yes]then[mn-split-active]] [.is-split-peek-mode[]match[yes]then[mn-split-peek-mode]] +[trim[]!is[blank]unique[]join[ ]]
 
 \procedure handle-pull-action()
 <$let activeTid={{{ [<event-param>!is[blank]] ~[.active-tiddler[]] }}}>
@@ -50,32 +62,6 @@ type: text/vnd.tiddlywiki
 <%endif%>
 \end
 
-\procedure redirected-navigate-actions()
-<$action-setfield $tiddler="$:/temp/volatile/slipstream/global-search" text="" $timestamp="no"/>
-<$action-setfield $tiddler="$:/state/slipstream/search-open" text="no" $timestamp="no"/>
-<$action-setfield $tiddler="$:/state/slipstream/search-selected" text="" $timestamp="no"/>
-<$action-setfield $tiddler="$:/state/slipstream/mobile-search" text="" $timestamp="no"/>
-<$action-setfield $tiddler="$:/state/slipstream/mobile-action-sheet" text="closed" $timestamp="no"/>
-<$action-setfield $tiddler="$:/state/slipstream/mobile-context-sheet" text="closed" $timestamp="no"/>
-<$action-setfield $tiddler="$:/temp/volatile/slipstream/hover-preview" text="" $timestamp="no"/>
-<%if [.is-mobile[]match[yes]] %>
-	<$action-setfield $tiddler="$:/state/slipstream/left-panel" text="no" $timestamp="no"/>
-<%endif%>
-<%if [.is-split-viewport[]match[yes]then<.is-nav-alt>match[yes]] %>
-	<$action-setfield $tiddler="$:/state/slipstream/split-open" text="yes" $timestamp="no"/>
-	<$action-setfield $tiddler="$:/state/slipstream/split-tiddler" text=<<event-navigateTo>> $timestamp="no"/>
-	<$action-setfield $tiddler="$:/state/slipstream/split-picker" text="no" $timestamp="no"/>
-	<$action-setfield $tiddler="$:/state/slipstream/active-pane" text="secondary" $timestamp="no"/>
-<%elseif [.is-secondary-focused[]match[yes]] %>
-	<$action-setfield $tiddler="$:/state/slipstream/split-open" text="yes" $timestamp="no"/>
-	<$action-setfield $tiddler="$:/state/slipstream/split-tiddler" text=<<event-navigateTo>> $timestamp="no"/>
-	<$action-setfield $tiddler="$:/state/slipstream/split-picker" text="no" $timestamp="no"/>
-<%else%>
-	<$action-setfield $tiddler="$:/HistoryList" current-tiddler=<<event-navigateTo>> $timestamp="no"/>
-	<$action-navigate $to=<<event-navigateTo>> $scroll="yes"/>
-<%endif%>
-\end
-
 <$let
 	tv-config-toolbar-icons={{$:/config/Toolbar/Icons}}
 	tv-config-toolbar-text={{$:/config/Toolbar/Text}}
@@ -85,71 +71,80 @@ type: text/vnd.tiddlywiki
 	storyviewTitle=<<.active-storyview>>
 	languageTitle={{{ [{$:/language}get[name]] }}}
 >
-	<$navigator
-		story="$:/StoryList"
-		history="$:/HistoryList"
-		openLinkFromInsideRiver={{$:/config/Navigation/openLinkFromInsideRiver}}
-		openLinkFromOutsideRiver={{$:/config/Navigation/openLinkFromOutsideRiver}}
-		relinkOnRename={{$:/config/RelinkOnRename}}
-	>
-		<$messagecatcher $tm-navigate=<<redirected-navigate-actions>> $tm-slipstream-pull-action=<<handle-pull-action>>>
-			<$dropzone enable=<<tv-enable-drag-and-drop>> class="tc-dropzone">
-				<div class=<<.container-classes>> data-palette=<<.palette-scheme>> style=`--mn-reading-width: ${ [{$:/config/slipstream/reading-width}!is[blank]else[840px]] }$; --mn-wide-width: ${ [{$:/config/slipstream/wide-width}!is[blank]else[1120px]] }$; --mn-left-width: ${ [.left-width[]] }$; --mn-right-width: ${ [.right-width[]] }$; --mn-split-ratio: ${ [.split-ratio[]] }$;`>
+	<div class=<<.container-classes>> data-palette=<<.palette-scheme>> data-reading-font=<<.reading-font>> data-reading-scale=<<.reading-scale>> style=`--mn-reading-width: ${ [.reading-width[]] }$; --mn-wide-width: ${ [.wide-width[]] }$; --mn-left-width: ${ [.left-width[]] }$; --mn-right-width: ${ [.right-width[]] }$; --mn-split-ratio: ${ [.split-ratio[]] }$;`>
+		<$navigator
+			story="$:/StoryList"
+			history="$:/HistoryList"
+			openLinkFromInsideRiver={{$:/config/Navigation/openLinkFromInsideRiver}}
+			openLinkFromOutsideRiver={{$:/config/Navigation/openLinkFromOutsideRiver}}
+			relinkOnRename={{$:/config/RelinkOnRename}}
+		>
+			<$messagecatcher $tm-slipstream-pull-action=<<handle-pull-action>>>
+				<$dropzone enable=<<tv-enable-drag-and-drop>> class="tc-dropzone tc-page-container-inner">
 					<a class="mn-skip-link" href="#mn-main-content">Skip to main content</a>
+					<div id="mn-a11y-announcer" class="mn-sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+					<div class="tc-adjust-top-of-scroll mn-scroll-offset-sentinel" aria-hidden="true"></div>
 					{{$:/core/ui/PageTemplate/pluginreloadwarning}}
 					{{$:/core/ui/PageTemplate/alerts}}
-					<%if [{$:/state/slipstream/zen-mode}match[yes]] %>
-						<$button set="$:/state/slipstream/zen-mode" setTo="no" class="mn-pill-btn mn-zen-exit-pill" tooltip="Exit Focus Mode (Esc)" aria-label="Exit Focus Mode">
+					<%if [{$:/temp/slipstream/zen-mode}match[yes]] %>
+						<$button set="$:/temp/slipstream/zen-mode" setTo="no" class="mn-pill-btn mn-zen-exit-pill" tooltip="Exit Focus Mode (Esc)" aria-label="Exit Focus Mode">
 							Exit Focus (Esc)
 						</$button>
 					<%endif%>
 
 					<!-- Sticky Top Command Header (z-index: 420) -->
-					<header class="mn-topbar tc-adjust-top-of-scroll">
+					<header class="mn-topbar">
 						{{$:/plugins/mblackman/slipstream/ui/TopBar}}
 					</header>
 
+					<%if [{$:/config/slipstream/reading-progress}match[on]] %>
+						<div class="mn-read-progress-bar" aria-hidden="true"></div>
+					<%endif%>
+
 					<!-- Mobile Horizontal Open-Tiddler Switcher Strip (z-index: 410) -->
-					{{$:/plugins/mblackman/slipstream/ui/MobilePillStrip}}
+					<%if [.is-mobile[]match[yes]] %>
+						{{$:/plugins/mblackman/slipstream/ui/MobilePillStrip}}
+					<%endif%>
 
 					<!-- Mobile Drawer Backdrop when Left Nav is Open on Mobile -->
-					<%if [{$:/state/slipstream/left-panel}match[yes]] %>
+					<%if [.is-mobile-drawer-open[]match[yes]] %>
 						<$button set="$:/state/slipstream/left-panel" setTo="no" actions=<<close-mobile-drawer-actions>> class="mn-mobile-drawer-backdrop tc-btn-invisible" aria-label="Close navigation drawer" tabindex="-1"/>
+					<%endif%>
+
+					<!-- Medium-Viewport Side-Peek Backdrop (CSS shows only at 1024px-1199px) -->
+					<%if [.is-split-active[]match[yes]] %>
+						<$button class="mn-split-peek-backdrop tc-btn-invisible" aria-label="Close side peek" tabindex="-1">
+							<$action-setfield $tiddler="$:/state/slipstream/split-open" text="no" $timestamp="no"/>
+							<$action-setfield $tiddler="$:/temp/slipstream/active-pane" text="primary" $timestamp="no"/>
+							<$action-setfield $tiddler="$:/temp/slipstream/split-picker" text="no" $timestamp="no"/>
+						</$button>
 					<%endif%>
 
 					<!-- Three-Zone Workspace Grid -->
 					<div class="mn-workspace-grid">
-						<$genesis
-							$type="aside"
+						<aside
 							id="mn-panel-left"
 							class="mn-panel-left"
 							aria-label="Workspace navigation"
-							$names="[.is-mobile-drawer-open[]match[yes]] :then[enlist[role aria-modal]]"
-							$values="[.is-mobile-drawer-open[]match[yes]] :then[enlist[dialog true]]"
 						>
-							<$keyboard key="escape" actions=<<close-mobile-drawer-actions>> class="mn-keyboard-contents">
-								{{$:/plugins/mblackman/slipstream/ui/LeftNav}}
-							</$keyboard>
+							{{$:/plugins/mblackman/slipstream/ui/LeftNav}}
 							<div class="mn-resizer mn-resizer-left" data-side="left" title="Drag to resize sidebar (Double-click to reset)" aria-label="Resize left sidebar" role="separator" aria-orientation="vertical" aria-valuenow={{{ [.left-width[]search-replace[px],[]] }}} aria-valuemin="180" aria-valuemax="650" tabindex="0">
 								<div class="mn-resizer-handle"></div>
 							</div>
-						</$genesis>
+						</aside>
 
-						<$genesis
-							$type="main"
+						<main
 							id="mn-main-content"
 							class="mn-story-container tc-story-river"
 							role="main"
 							tabindex="-1"
-							$names="[.is-mobile-modal-open[]match[yes]then[inert]]"
-							$values="[.is-mobile-modal-open[]match[yes]then[inert]]"
 						>
 							<%if [.is-mobile[]match[no]] %>
 								{{$:/plugins/mblackman/slipstream/ui/DesktopTabBar}}
 							<%endif%>
 							<div class={{{ [[mn-split-grid]] [.is-split-active[]match[yes]then[mn-split-grid-active]] +[join[ ]] }}}>
 								<div class={{{ [[mn-split-primary]] [.is-split-active[]match[yes]then<.is-secondary-focused>!match[yes]then[mn-pane-focused]] +[join[ ]] }}}>
-									<%if [.is-mobile[]match[no]] :and[.desktop-mode[]match[document]] %>
+									<%if [.is-mobile[]match[no]then<.desktop-mode>match[document]then<.has-active-non-draft>match[yes]] %>
 										<$transclude $variable="slipstream-pinned-tiddler-bar"/>
 									<%endif%>
 									<section class="story-backdrop">
@@ -174,14 +169,14 @@ type: text/vnd.tiddlywiki
 									{{$:/plugins/mblackman/slipstream/ui/SplitPane}}
 								<%endif%>
 							</div>
-						</$genesis>
+						</main>
 
 						<aside id="mn-panel-right" class="mn-panel-right" aria-label="Note context inspector">
 							<div class="mn-resizer mn-resizer-right" data-side="right" title="Drag to resize context inspector (Double-click to reset)" aria-label="Resize right sidebar" role="separator" aria-orientation="vertical" aria-valuenow={{{ [.right-width[]search-replace[px],[]] }}} aria-valuemin="180" aria-valuemax="650" tabindex="0">
 								<div class="mn-resizer-handle"></div>
 							</div>
 							<div class="mn-panel-right-body">
-								<%if [.is-mobile[]match[no]] %>
+								<%if [.is-mobile[]match[no]then{$:/state/slipstream/right-panel}!match[no]then{$:/temp/slipstream/zen-mode}!match[yes]] %>
 									{{$:/plugins/mblackman/slipstream/ui/RightInspector}}
 								<%endif%>
 							</div>
@@ -193,13 +188,40 @@ type: text/vnd.tiddlywiki
 					<!-- Desktop Hover Link Preview Popover (z-index: 465) -->
 					{{$:/plugins/mblackman/slipstream/ui/LinkPreviewPopover}}
 
+					<!-- Optional Floating Right-Edge TOC Minimap (O1) -->
+					<%if [.is-mobile[]match[no]] %>
+						{{$:/plugins/mblackman/slipstream/ui/FloatingToc}}
+					<%endif%>
+
+					<!-- Quiet Desktop Draft Word-Count Pill (C3) -->
+					<%if [.is-mobile[]match[no]] :filter[{$:/config/slipstream/show-reading-stats}!match[no]then[yes]] :filter[.ss-active-tiddler[]has[draft.of]] %>
+						<$let
+							draftTid=<<.ss-active-tiddler>>
+							draftWords={{{ [.ss-draft-word-count<draftTid>] }}}
+							draftMins={{{ [.ss-draft-reading-mins<draftTid>] }}}
+						>
+							<%if [<draftWords>compare:number:gt[0]] %>
+								<div class="mn-draft-stats-pill" aria-hidden="true">
+									<$text text=<<draftWords>>/>&#32;<%if [<draftWords>match[1]] %>word<%else%>words<%endif%>&#32;·&#32;<$text text=<<draftMins>>/>&#32;min
+								</div>
+							<%endif%>
+						</$let>
+					<%endif%>
+
 					<!-- Fixed Mobile Bottom Bar & Zoomed Tiddler Options Sheet (z-index: 480/520) -->
-					<$transclude $variable="slipstream-mobile-bar"/>
+					<%if [.is-mobile[]match[yes]] %>
+						<$transclude $variable="slipstream-mobile-bar"/>
+					<%endif%>
 
 					<!-- Keyboard-Aware Floating Mobile Wikitext Toolbar (z-index: 490) -->
 					{{$:/plugins/mblackman/slipstream/ui/MobileEditorBar}}
-				</div>
-			</$dropzone>
-		</$messagecatcher>
-	</$navigator>
+
+					<!-- Third-Party $:/tags/PageTemplate Extensions -->
+					<$list filter="[all[shadows+tiddlers]tag[$:/tags/PageTemplate]!has[draft.of]] -[[$:/core/ui/PageTemplate/story]] -[[$:/core/ui/PageTemplate/sidebar]] -[[$:/core/ui/PageTemplate/topleftbar]] -[[$:/core/ui/PageTemplate/toprightbar]] -[[$:/core/ui/PageTemplate/alerts]] -[[$:/core/ui/PageTemplate/drafts]] -[[$:/core/ui/PageTemplate/pluginreloadwarning]]" variable="listItem">
+						<$transclude $tiddler=<<listItem>>/>
+					</$list>
+				</$dropzone>
+			</$messagecatcher>
+		</$navigator>
+	</div>
 </$let>

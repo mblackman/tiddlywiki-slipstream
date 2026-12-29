@@ -6,6 +6,7 @@ type: text/vnd.tiddlywiki
 \whitespace trim
 \procedure default-pinned-filter() [all[shadows+tiddlers]tag[$:/tags/Pinned]!has[draft.of]]
 \function .pinned-filter() [{$:/config/slipstream/pinned-filter}!is[blank]else<default-pinned-filter>]
+\function .is-mac() [{$:/info/browser/is/mac}match[yes]then[yes]else[no]]
 <h3>Slipstream Settings</h3>
 <p class="mn-prop-label">Configure desktop workspace modes, navigation filters, reading dimensions, and header metadata.</p>
 
@@ -60,10 +61,22 @@ type: text/vnd.tiddlywiki
 	<label class="mn-object-prop-bar mn-setting-field">
 		<span class="mn-prop-label" style="min-width:240px;">History Back / Forward Keys:</span>
 		<$select tiddler="$:/config/slipstream/capture-history-keys" default="yes" class="mn-select">
-			<option value="yes">Enabled (Alt+Left / Alt+Right navigate note history)</option>
+			<option value="yes">Enabled (Alt+Left / Alt+Right, plus Cmd+[ / Cmd+] on macOS)</option>
 			<option value="no">Disabled (Preserve browser Back / Forward)</option>
 		</$select>
 	</label>
+	<div style="margin:0.35rem 0 0.75rem;padding:0.65rem 0.85rem;border-radius:var(--mn-radius-sm);background:var(--mn-bg-subtle, var(--mn-bg-elevated));border:1px solid var(--mn-border-subtle);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.6rem;">
+		<div style="min-width:200px;flex:1 1 260px;">
+			<div class="mn-prop-label" style="font-size:0.8rem;line-height:1.45;">
+				Customize all 19 Slipstream shortcuts in <code>$:/ControlPanel</code> &rarr; <strong>Keyboard Shortcuts</strong>.
+				Core keys: <%if [.is-mac[]match[yes]] %><kbd>⌘+Enter</kbd> / <kbd>Ctrl+Enter</kbd> save draft, <kbd>Esc</kbd> cancel/dismiss, <kbd>⌘+S</kbd> save wiki, <kbd>Ctrl+Shift+L</kbd> switch layout. Note: some macOS browsers intercept <kbd>⌘+[</kbd> / <kbd>⌘+]</kbd> for browser history.<%else%><kbd>Ctrl+Enter</kbd> save draft, <kbd>Esc</kbd> cancel/dismiss, <kbd>Ctrl+S</kbd> save wiki, <kbd>Ctrl+Shift+L</kbd> switch layout.<%endif%>
+			</div>
+		</div>
+		<div style="display:inline-flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
+			<$button class="mn-pill-btn" to="$:/core/ui/ControlPanel/KeyboardShortcuts">Customize Shortcuts</$button>
+			<$button class="mn-pill-btn" set="$:/temp/slipstream/shortcut-modal" setTo="yes">View Reference (?)</$button>
+		</div>
+	</div>
 	<label class="mn-object-prop-bar mn-setting-field">
 		<span class="mn-prop-label" style="min-width:240px;">Hover Link Previews:</span>
 		<$select tiddler="$:/config/slipstream/hover-preview-trigger" default="hover" class="mn-select">
@@ -87,6 +100,54 @@ type: text/vnd.tiddlywiki
 			<option value="primary">Primary Story River (Shift/Cmd-click opens in Secondary)</option>
 		</$select>
 	</label>
+	<label class="mn-object-prop-bar mn-setting-field">
+		<span class="mn-prop-label" style="min-width:240px;">Reading &amp; Draft Word Stats:</span>
+		<$select tiddler="$:/config/slipstream/show-reading-stats" default="yes" class="mn-select">
+			<option value="yes">Enabled (Default: show word count and reading time in Inspector and draft pill)</option>
+			<option value="no">Disabled (Show modified timestamp only)</option>
+		</$select>
+	</label>
+	<label class="mn-object-prop-bar mn-setting-field">
+		<span class="mn-prop-label" style="min-width:240px;">Inline Backlinks Note Footer:</span>
+		<$select tiddler="$:/config/slipstream/backlinks-footer" default="off" class="mn-select">
+			<option value="off">Off (Default: backlinks live in Right Inspector only)</option>
+			<option value="auto">Auto (Show collapsed footer when Right Inspector is closed)</option>
+			<option value="collapsed">Always Collapsed</option>
+			<option value="expanded">Always Expanded</option>
+		</$select>
+	</label>
+	<label class="mn-object-prop-bar mn-setting-field">
+		<span class="mn-prop-label" style="min-width:240px;">Floating Right-Edge TOC Minimap:</span>
+		<$select tiddler="$:/config/slipstream/floating-toc" default="off" class="mn-select">
+			<option value="off">Off (Default)</option>
+			<option value="auto">Auto (Show >= 1280px when Right Inspector is closed or not on Outline)</option>
+			<option value="always">Always Show (Desktop >= 1280px, non-split, >= 3 headings)</option>
+		</$select>
+	</label>
+	<label class="mn-object-prop-bar mn-setting-field">
+		<span class="mn-prop-label" style="min-width:240px;">Reading Font Preset:</span>
+		<$select tiddler="$:/config/slipstream/reading-font" default="sans" class="mn-select">
+			<option value="sans">Sans-Serif (Default)</option>
+			<option value="serif">Serif (Newsreader / Georgia)</option>
+			<option value="mono">Monospace</option>
+		</$select>
+	</label>
+	<label class="mn-object-prop-bar mn-setting-field">
+		<span class="mn-prop-label" style="min-width:240px;">Reading Text Scale:</span>
+		<$select tiddler="$:/config/slipstream/reading-scale" default="default" class="mn-select">
+			<option value="compact">Compact (0.92rem)</option>
+			<option value="default">Default (1rem)</option>
+			<option value="comfortable">Comfortable (1.08rem)</option>
+			<option value="large">Large (1.16rem)</option>
+		</$select>
+	</label>
+	<label class="mn-object-prop-bar mn-setting-field">
+		<span class="mn-prop-label" style="min-width:240px;">Scroll Reading Progress Hairline:</span>
+		<$select tiddler="$:/config/slipstream/reading-progress" default="off" class="mn-select">
+			<option value="off">Off (Default)</option>
+			<option value="on">On (Pure-CSS 2px progress bar along top bar)</option>
+		</$select>
+	</label>
 </div>
 
 <div class="mn-card" style="margin-bottom:1rem;">
@@ -101,11 +162,11 @@ type: text/vnd.tiddlywiki
 	</label>
 	<label class="mn-object-prop-bar mn-setting-field">
 		<span class="mn-prop-label" style="min-width:240px;">Left Sidebar Width (This Device):</span>
-		<$edit-text tiddler="$:/state/slipstream/left-width" default="272px" tag="input" class="mn-search-input" placeholder="272px"/>
+		<$edit-text tiddler="$:/temp/slipstream/left-width" default="272px" tag="input" class="mn-search-input" placeholder="272px"/>
 	</label>
 	<label class="mn-object-prop-bar mn-setting-field">
 		<span class="mn-prop-label" style="min-width:240px;">Right Inspector Width (This Device):</span>
-		<$edit-text tiddler="$:/state/slipstream/right-width" default="272px" tag="input" class="mn-search-input" placeholder="272px"/>
+		<$edit-text tiddler="$:/temp/slipstream/right-width" default="272px" tag="input" class="mn-search-input" placeholder="272px"/>
 	</label>
 	<p class="mn-prop-label" style="margin:0.25rem 0 0.5rem;font-size:0.76rem;">Sidebar widths are saved locally per browser so each device keeps its own dimensions without syncing across other screens.</p>
 	<label class="mn-object-prop-bar mn-setting-field">
@@ -215,12 +276,20 @@ type: text/vnd.tiddlywiki
 		<$edit-text tiddler="$:/config/slipstream/wide-filter" field="text" default="[tag[Wide]] [field:page-width[wide]]" tag="input" class="mn-search-input"/>
 	</label>
 	<label class="mn-object-prop-bar mn-setting-field">
+		<span class="mn-prop-label" style="min-width:240px;">Note Properties Header Style:</span>
+		<$select tiddler="$:/config/slipstream/properties-style" default="pills" class="mn-select">
+			<option value="pills">Inline Pills (Default: show populated fields as pills)</option>
+			<option value="drawer">Collapsible Properties Drawer (2-column typed editor + Add property)</option>
+			<option value="off">Off (Hide note properties header)</option>
+		</$select>
+	</label>
+	<label class="mn-object-prop-bar mn-setting-field">
 		<span class="mn-prop-label" style="min-width:240px;">Header Property Fields:</span>
 		<$edit-text tiddler="$:/config/slipstream/default-property-fields" field="text" default="status priority mood rating media-type creator due-date" tag="input" class="mn-search-input"/>
 	</label>
 </div>
 
 <$button class="mn-pill-btn">
-	<$action-deletetiddler $filter="[prefix[$:/config/slipstream/]] [prefix[$:/state/slipstream/]] [prefix[$:/config/modern-notebook/]] [prefix[$:/state/modern-notebook/]]"/>
+	<$action-deletetiddler $filter="[prefix[$:/config/slipstream/]] [prefix[$:/state/slipstream/]] [prefix[$:/temp/slipstream/]] [prefix[$:/temp/volatile/slipstream/]] [prefix[$:/config/modern-notebook/]] [prefix[$:/state/modern-notebook/]]"/>
 	↺ Reset Slipstream Settings to Defaults
 </$button>

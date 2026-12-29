@@ -5,7 +5,7 @@ type: text/vnd.tiddlywiki
 \whitespace trim
 
 <!-- Global Active Tiddler Function: evaluates focused open tiddler in StoryList, falling back to first open note -->
-\function .active-tiddler() [list[$:/StoryList]match{$:/HistoryList!!current-tiddler}] ~[list[$:/StoryList]first[]]
+\function .ss-active-tiddler() [list[$:/StoryList]match{$:/HistoryList!!current-tiddler}] ~[list[$:/StoryList]first[]]
 
 <!-- Inline Vector Icon Procedures (Zero Font/Glyph Dependency) -->
 \procedure ss-icon-close(size:"14")
@@ -426,36 +426,391 @@ type: text/vnd.tiddlywiki
 
 <!-- Lightweight Scoped Tab Strip ($ss.tabs & $mn.tabs) -->
 \widget $ss.tabs(tabs:"", default:"", state:"", class:"")
-<$qualify name="defaultStateTid" title="$:/state/slipstream/tabs">
-	<$let
-		stateTid={{{ [<state>!is[blank]else<defaultStateTid>] }}}
-		activeTab={{{ [<stateTid>get[text]!is[blank]] :filter[subfilter<tabs>match<currentTiddler>] ~[<default>!is[blank]] ~[subfilter<tabs>first[]] }}}
-	>
-		<div class={{{ [[mn-tabs]] [<class>!is[blank]] +[join[ ]] }}}>
-			<div class="mn-segmented-tabs mn-tabs-list" role="tablist">
-				<$list filter="[subfilter<tabs>]" variable="tabTid">
-					<$let isSelected={{{ [<tabTid>match<activeTab>then[true]else[false]] }}}>
-						<$button
-							class={{{ [[mn-pill-btn]] [<isSelected>match[true]then[mn-pill-active]] +[join[ ]] }}}
-							role="tab"
-							aria-selected=<<isSelected>>
-						>
-							<$action-setfield $tiddler=<<stateTid>> text=<<tabTid>> $timestamp="no"/>
-							<$view tiddler=<<tabTid>> field="caption"><$text text=<<tabTid>>/></$view>
-						</$button>
-					</$let>
-				</$list>
-			</div>
-			<div class="mn-tab-panel" role="tabpanel">
-				<%if [<activeTab>!is[blank]] %>
-					<$transclude $tiddler=<<activeTab>> mode="block"/>
-				<%endif%>
-			</div>
-		</div>
-	</$let>
+<$qualify name="defaultStateTid" title="$:/temp/slipstream/tabs">
+	<$qualify name="tabIdPrefix" title="mn-tabs-tab">
+		<$qualify name="panelIdPrefix" title="mn-tabs-panel">
+			<$let
+				stateTid={{{ [<state>!is[blank]else<defaultStateTid>] }}}
+				activeTab={{{ [<stateTid>get[text]!is[blank]] :filter[subfilter<tabs>match<currentTiddler>] ~[<default>!is[blank]] ~[subfilter<tabs>first[]] }}}
+				activeSlug={{{ [<activeTab>slugify[]] }}}
+				activePanelId={{{ [<panelIdPrefix>addsuffix[-]addsuffix<activeSlug>] }}}
+				activeLabelId={{{ [<tabIdPrefix>addsuffix[-]addsuffix<activeSlug>] }}}
+			>
+				<div class={{{ [[mn-tabs]] [<class>!is[blank]] +[join[ ]] }}}>
+					<div class="mn-segmented-tabs mn-tabs-list" role="tablist">
+						<$list filter="[subfilter<tabs>]" variable="tabTid">
+							<$let
+								isSelected={{{ [<tabTid>match<activeTab>then[true]else[false]] }}}
+								tabSlug={{{ [<tabTid>slugify[]] }}}
+								tabLabelId={{{ [<tabIdPrefix>addsuffix[-]addsuffix<tabSlug>] }}}
+							>
+								<%if [<isSelected>match[true]] %>
+									<$button
+										class="mn-pill-btn mn-pill-active"
+										role="tab"
+										tabindex="0"
+										aria-selected="true"
+										aria-controls=<<activePanelId>>
+									>
+										<$action-setfield $tiddler=<<stateTid>> text=<<tabTid>> $timestamp="no"/>
+										<span id=<<tabLabelId>>><$view tiddler=<<tabTid>> field="caption"><$text text=<<tabTid>>/></$view></span>
+									</$button>
+								<%else%>
+									<$button
+										class="mn-pill-btn"
+										role="tab"
+										tabindex="-1"
+										aria-selected="false"
+									>
+										<$action-setfield $tiddler=<<stateTid>> text=<<tabTid>> $timestamp="no"/>
+										<span id=<<tabLabelId>>><$view tiddler=<<tabTid>> field="caption"><$text text=<<tabTid>>/></$view></span>
+									</$button>
+								<%endif%>
+							</$let>
+						</$list>
+					</div>
+					<div
+						id=<<activePanelId>>
+						class="mn-tab-panel"
+						role="tabpanel"
+						aria-labelledby=<<activeLabelId>>
+					>
+						<%if [<activeTab>!is[blank]] %>
+							<$transclude $tiddler=<<activeTab>> mode="block"/>
+						<%endif%>
+					</div>
+				</div>
+			</$let>
+		</$qualify>
+	</$qualify>
 </$qualify>
 \end $ss.tabs
 
 \widget $mn.tabs(tabs:"", default:"", state:"", class:"")
 <$ss.tabs tabs=<<tabs>> default=<<default>> state=<<state>> class=<<class>>/>
 \end $mn.tabs
+
+<!-- Word Count & Reading Time Functions (C3) -->
+\function .ss-reading-wpm() [{$:/config/slipstream/reading-wpm}trim[]regexp[^\d+$]compare:number:gt[0]] ~[[220]]
+
+\function .ss-word-count(tid)
+[<tid>!is[binary]!field:plugin-type[plugin]!field:type[text/css]get[text]length[]compare:number:lteq[65536]then<tid>]
+:map[get[text]splitregexp[\s+]!is[blank]count[]]
+~[[0]]
+\end
+
+\function .ss-draft-word-count(tid)
+[<tid>!is[binary]!field:plugin-type[plugin]!field:type[text/css]get[text]length[]compare:number:lteq[32768]then<tid>]
+:map[get[text]splitregexp[\s+]!is[blank]count[]]
+~[[0]]
+\end
+
+\function .ss-reading-mins(tid)
+[.ss-word-count<tid>compare:number:gt[0]]
+:map[divide<.ss-reading-wpm>ceil[]max[1]]
+~[[0]]
+\end
+
+\function .ss-draft-reading-mins(tid)
+[.ss-draft-word-count<tid>compare:number:gt[0]]
+:map[divide<.ss-reading-wpm>ceil[]max[1]]
+~[[0]]
+\end
+
+<!-- Shared DRY Outline & Backlink Helpers (RightInspector, FloatingToc, NoteFooter) -->
+\procedure .ss-re-heading-wiki() ^!{1,6}\s+
+\procedure .ss-re-heading-md() ^#{1,6}\s+
+\procedure .ss-re-strip-heading() ^(?:!{1,6}|#{1,6})\s*
+\procedure .ss-re-max-snippet-source() ^([\s\S]{1,32000})[\s\S]*$
+\procedure .ss-re-clean-snippet-prefix() ^[!#\*\>]+\s*
+\procedure .ss-re-snippet-strip-tags() <[^>]+>
+\procedure .ss-re-unwrap-pretty-link() \[\[([^|\]]+)\|[^\]]+\]\]
+\procedure .ss-re-unwrap-link() \[\[([^\]]+)\]\]
+\procedure .ss-re-snippet-collapse-ws() \s{2,}
+\procedure .ss-re-max-backlink-snippet-len() ^(.{130}).*$
+
+\function .ss-is-markdown(tid) [<tid>field:type[text/markdown]then[yes]] ~[<tid>field:type[text/x-markdown]then[yes]] ~[[no]]
+
+\function .ss-outline-headings(tid)
+:all[<tid>field:type[text/markdown]get[text]splitregexp[\n]trim[]regexp<.ss-re-heading-md>]
+:all[<tid>field:type[text/x-markdown]get[text]splitregexp[\n]trim[]regexp<.ss-re-heading-md>]
+:all[<tid>!field:type[text/markdown]!field:type[text/x-markdown]get[text]splitregexp[\n]trim[]regexp<.ss-re-heading-wiki>]
+\end
+
+\function .ss-clean-heading(rawLine)
+[<rawLine>search-replace:g:regexp<.ss-re-strip-heading>,[]search-replace:g:regexp<.ss-re-unwrap-pretty-link>,[$1]search-replace:g:regexp<.ss-re-unwrap-link>,[$1]search-replace:g[''],[]search-replace:g[//],[]search-replace:g[**],[]search-replace:g[__],[]search-replace:g[`],[]search-replace:g[~~],[]trim[]]
+\end
+
+\function .ss-backlink-snippet(sourceTid, targetTid)
+[<sourceTid>!is[binary]!field:plugin-type[plugin]!field:type[text/css]get[text]search-replace:g:regexp<.ss-re-max-snippet-source>,[$1]splitregexp[\n]limit[400]trim[]!is[blank]search:title<targetTid>first[]]
+:map[search-replace:g:regexp<.ss-re-clean-snippet-prefix>,[]search-replace:g:regexp<.ss-re-snippet-strip-tags>,[ ]search-replace:g:regexp<.ss-re-unwrap-pretty-link>,[$1]search-replace:g:regexp<.ss-re-unwrap-link>,[$1]search-replace:g[''],[]search-replace:g[//],[]search-replace:g[`],[]search-replace:g:regexp<.ss-re-snippet-collapse-ws>,[ ]trim[]search-replace:g:regexp<.ss-re-max-backlink-snippet-len>,[$1...]]
+\end
+
+\procedure ss-backlink-card(sourceTid:"", targetTid:"")
+<$let
+	src={{{ [<sourceTid>!is[blank]else<currentTiddler>] }}}
+	tgt={{{ [<targetTid>!is[blank]else<storyTiddler>] }}}
+	snippet={{{ [.ss-backlink-snippet<src>,<tgt>] }}}
+>
+	<%if [<src>!is[blank]] %>
+		<div class="mn-backlink-card">
+			<div class="mn-backlink-card-header">
+				<$link to=<<src>> class="mn-backlink-title">
+					<$view tiddler=<<src>> field="caption"><$text text=<<src>>/></$view>
+				</$link>
+				<%if [<src>has[modified]] %>
+					<span class="mn-prop-label mn-backlink-date"><$view tiddler=<<src>> field="modified" format="relativedate"/></span>
+				<%endif%>
+			</div>
+			<%if [<snippet>!is[blank]] %>
+				<div class="mn-backlink-snippet"><$text text=<<snippet>>/></div>
+			<%endif%>
+		</div>
+	<%endif%>
+</$let>
+\end
+
+<!-- Styled Transclusion Embed Primitive ($ss.embed & $mn.embed) (C7) -->
+\procedure .ss-embed-header-inner(targetTid:"", collapsible:"no", showHeader:"yes")
+<%if [<collapsible>match[yes]] %>
+	<span class="mn-embed-chevron"><$transclude $variable="ss-icon-chevron-right" size="14"/></span>
+<%endif%>
+<$link to=<<targetTid>> class="mn-embed-title">
+	<$view tiddler=<<targetTid>> field="caption"><$text text=<<targetTid>>/></$view>
+</$link>
+<%if [<showHeader>match[yes]] %>
+	<span class="mn-embed-meta">
+		<%if [<targetTid>has[modified]] %>
+			<span class="mn-embed-date mn-prop-label"><$view tiddler=<<targetTid>> field="modified" format="relativedate"/></span>
+		<%endif%>
+		<%if [{$:/layout}match[$:/plugins/mblackman/slipstream/ui/Layout]] :filter[{$:/info/browser/window/system/main/client/width}!is[blank]else[1440]compare:number:gteq[1024]] %>
+			<$button
+				class="tc-btn-invisible mn-embed-split-btn"
+				tooltip={{{ [<targetTid>addprefix[Open ]addsuffix[ in Split View]] }}}
+				aria-label={{{ [<targetTid>addprefix[Open ]addsuffix[ in Split View]] }}}
+			>
+				<$action-setfield $tiddler="$:/state/slipstream/split-open" text="yes" $timestamp="no"/>
+				<$action-setfield $tiddler="$:/state/slipstream/split-tiddler" text=<<targetTid>> $timestamp="no"/>
+				<$action-setfield $tiddler="$:/temp/slipstream/split-picker" text="no" $timestamp="no"/>
+				<$action-setfield $tiddler="$:/temp/slipstream/active-pane" text="secondary" $timestamp="no"/>
+				<svg class="mn-svg-icon mn-icon-split-pane" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+			</$button>
+		<%endif%>
+	</span>
+<%endif%>
+\end
+
+\widget $ss.embed(tiddler:"", mode:"card", collapsible:"no", open:"yes", showHeader:"yes", class:"")
+<$let
+	targetTid={{{ [<tiddler>trim[]!is[blank]else<currentTiddler>] }}}
+	embedMode={{{ [<mode>trim[]!is[blank]lowercase[]else[card]] }}}
+>
+	<%if [<targetTid>!is[blank]] %>
+		<%if [enlist<tv-ss-embed-stack>match<targetTid>] %>
+			<div class="mn-embed mn-embed-cycle">Circular embed prevented:&#32;<$link to=<<targetTid>>/></div>
+		<%elseif [<targetTid>!is[tiddler]!is[shadow]] %>
+			<div class={{{ [[mn-embed mn-embed-missing]] [<class>!is[blank]] +[join[ ]] }}}>
+				<span class="mn-embed-missing-label">Missing note:&#32;</span>
+				<$link to=<<targetTid>> class="mn-embed-title mn-embed-missing-link"><$text text=<<targetTid>>/></$link>
+			</div>
+		<%else%>
+			<$let
+				nextStack={{{ [enlist<tv-ss-embed-stack>] [<targetTid>] +[format:titlelist[]join[ ]] }}}
+				embedClass={{{ [[mn-embed]] [[mn-embed--]addsuffix<embedMode>] [<collapsible>match[yes]then[mn-embed-collapsible]] [<class>!is[blank]] +[join[ ]] }}}
+			>
+				<%if [<collapsible>match[yes]] %>
+					<%if [<open>match[yes]] %>
+						<details class=<<embedClass>> data-embed-tiddler=<<targetTid>> open>
+							<summary class="mn-embed-header">
+								<$transclude $variable=".ss-embed-header-inner" targetTid=<<targetTid>> collapsible="yes" showHeader=<<showHeader>>/>
+							</summary>
+							<div class="mn-embed-body">
+								<$let tv-ss-embed-stack=<<nextStack>>>
+									<$tiddler tiddler=<<targetTid>>>
+										<$transclude $tiddler=<<targetTid>> mode="block"/>
+									</$tiddler>
+								</$let>
+							</div>
+						</details>
+					<%else%>
+						<details class=<<embedClass>> data-embed-tiddler=<<targetTid>>>
+							<summary class="mn-embed-header">
+								<$transclude $variable=".ss-embed-header-inner" targetTid=<<targetTid>> collapsible="yes" showHeader=<<showHeader>>/>
+							</summary>
+							<div class="mn-embed-body">
+								<$let tv-ss-embed-stack=<<nextStack>>>
+									<$tiddler tiddler=<<targetTid>>>
+										<$transclude $tiddler=<<targetTid>> mode="block"/>
+									</$tiddler>
+								</$let>
+							</div>
+						</details>
+					<%endif%>
+				<%else%>
+					<article class=<<embedClass>> data-embed-tiddler=<<targetTid>>>
+						<%if [<showHeader>match[yes]] %>
+							<header class="mn-embed-header">
+								<$transclude $variable=".ss-embed-header-inner" targetTid=<<targetTid>> collapsible="no" showHeader="yes"/>
+							</header>
+						<%endif%>
+						<div class="mn-embed-body">
+							<$let tv-ss-embed-stack=<<nextStack>>>
+								<$tiddler tiddler=<<targetTid>>>
+									<$transclude $tiddler=<<targetTid>> mode="block"/>
+								</$tiddler>
+							</$let>
+						</div>
+					</article>
+				<%endif%>
+			</$let>
+		<%endif%>
+	<%endif%>
+</$let>
+\end $ss.embed
+
+\widget $mn.embed(tiddler:"", mode:"card", collapsible:"no", open:"yes", showHeader:"yes", class:"")
+<$ss.embed tiddler=<<tiddler>> mode=<<mode>> collapsible=<<collapsible>> open=<<open>> showHeader=<<showHeader>> class=<<class>>/>
+\end $mn.embed
+
+<!-- Shared Typed Property Input (O3 / R-6) -->
+\function .ss-resolve-field-type(field, explicitType)
+[<explicitType>trim[]!is[blank]!match[auto]lowercase[]]
+~[[$:/config/slipstream/field-types/]addsuffix<field>get[text]trim[]!is[blank]lowercase[]]
+~[<field>lowercase[]match[tags]then[tags]]
+~[<field>lowercase[]regexp[^(due|.*-date|date)$]then[date]]
+~[<field>lowercase[]regexp[^(status|priority)$]then[status]]
+~[<field>lowercase[]regexp[^(url|website|homepage|source-url)$]then[url]]
+~[[$:/config/slipstream/field-options/]addsuffix<field>get[text]trim[]!is[blank]then[select]]
+~[[text]]
+\end
+
+\function .ss-resolve-field-options(field, explicitValues)
+[<explicitValues>trim[]!is[blank]]
+~[[$:/config/slipstream/field-options/]addsuffix<field>get[text]trim[]!is[blank]]
+\end
+
+\procedure ss-prop-input(tiddler:"", field:"", type:"", values:"")
+<$let
+	targetTid={{{ [<tiddler>trim[]!is[blank]else<currentTiddler>] }}}
+	isReadOnly={{{ [{$:/status/IsReadOnly}match[yes]then[yes]else[no]] }}}
+	rawVal={{{ [<targetTid>get<field>] }}}
+	trimmedVal={{{ [<rawVal>trim[]] }}}
+	resolvedOptions={{{ [.ss-resolve-field-options<field>,<values>] }}}
+	baseType={{{ [.ss-resolve-field-type<field>,<type>] }}}
+	resolvedType={{{ [<type>trim[]!is[blank]!match[auto]lowercase[]] ~[[$:/config/slipstream/field-types/]addsuffix<field>get[text]trim[]!is[blank]lowercase[]] ~[<baseType>!match[text]] ~[<resolvedOptions>!is[blank]then[select]] ~[[text]] }}}
+	statusTone={{{ [<resolvedType>match[status]then<rawVal>] :map[.ss-prop-status-tone<currentTiddler>] }}}
+	hasOptions={{{ [<resolvedOptions>!is[blank]then[yes]else[no]] }}}
+>
+	<div
+		class={{{ [[mn-prop-control]] [[mn-prop-control--]addsuffix<resolvedType>] [<isReadOnly>match[yes]then[mn-prop-control-readonly]] +[join[ ]] }}}
+		data-status-tone=<<statusTone>>
+	>
+		<%if [<resolvedType>match[status]] :or[<resolvedType>match[select]] %>
+			<%if [<hasOptions>match[yes]] %>
+				<%if [<isReadOnly>match[yes]] %>
+					<span class={{{ [[mn-prop-value mn-prop-readonly]] [<resolvedType>match[status]then[mn-prop-status-badge]] +[join[ ]] }}} data-status-tone=<<statusTone>>>
+						<$text text=<<rawVal>>/>
+					</span>
+				<%else%>
+					<$select tiddler=<<targetTid>> field=<<field>> class="mn-prop-select" aria-label=<<field>>>
+						<%if [<rawVal>is[blank]] %>
+							<option value="">--</option>
+						<%elseif [enlist<resolvedOptions>match<rawVal>count[]match[0]] %>
+							<option value=<<rawVal>>><$text text=<<rawVal>>/></option>
+						<%endif%>
+						<$list filter="[enlist<resolvedOptions>]" variable="opt">
+							<option value=<<opt>>><$text text=<<opt>>/></option>
+						</$list>
+					</$select>
+				<%endif%>
+			<%elseif [<isReadOnly>match[yes]] %>
+				<span class={{{ [[mn-prop-value mn-prop-readonly]] [<resolvedType>match[status]then[mn-prop-status-badge]] +[join[ ]] }}} data-status-tone=<<statusTone>>>
+					<$text text=<<rawVal>>/>
+				</span>
+			<%else%>
+				<$edit-text
+					tiddler=<<targetTid>>
+					field=<<field>>
+					tag="input"
+					type="text"
+					class={{{ [[mn-prop-input]] [<resolvedType>match[status]then[mn-prop-status-input]] +[join[ ]] }}}
+					placeholder="Field value..."
+					aria-label=<<field>>
+				/>
+			<%endif%>
+		<%elseif [<resolvedType>match[date]] %>
+			<%if [<isReadOnly>match[yes]] %>
+				<span class="mn-prop-value mn-prop-readonly mn-prop-date-value"><$text text=<<rawVal>>/></span>
+			<%else%>
+				<$edit-text tiddler=<<targetTid>> field=<<field>> type="date" tag="input" class="mn-prop-input mn-prop-date" aria-label=<<field>>/>
+			<%endif%>
+		<%elseif [<resolvedType>match[checkbox]] %>
+			<%if [<isReadOnly>match[yes]] %>
+				<%if [<rawVal>lowercase[]regexp[^(yes|true)$]] %>
+					<span class="mn-prop-value mn-prop-readonly mn-prop-checkbox-readonly">
+						<input type="checkbox" class="mn-prop-checkbox" disabled="disabled" checked="checked" aria-label=<<field>>/>
+						<span>yes</span>
+					</span>
+				<%else%>
+					<span class="mn-prop-value mn-prop-readonly mn-prop-checkbox-readonly">
+						<input type="checkbox" class="mn-prop-checkbox" disabled="disabled" aria-label=<<field>>/>
+						<span>no</span>
+					</span>
+				<%endif%>
+			<%else%>
+				<$checkbox tiddler=<<targetTid>> field=<<field>> checked="yes" unchecked="no" class="mn-prop-checkbox" aria-label=<<field>>/>
+			<%endif%>
+		<%elseif [<resolvedType>match[links]] %>
+			<%if [<rawVal>!is[blank]] %>
+				<span class="mn-prop-links">
+					<$list filter="[enlist<rawVal>]" variable="linkTarget">
+						<$link to=<<linkTarget>> class="mn-prop-link-chip"><$text text=<<linkTarget>>/></$link>
+					</$list>
+				</span>
+			<%endif%>
+			<%if [<isReadOnly>!match[yes]] %>
+				<$edit-text tiddler=<<targetTid>> field=<<field>> tag="input" type="text" class="mn-prop-input mn-prop-links-input" placeholder="[[Note A]] [[Note B]]" aria-label=<<field>>/>
+			<%endif%>
+		<%elseif [<resolvedType>match[tags]] %>
+			<%if [<rawVal>!is[blank]] %>
+				<span class="mn-prop-tags">
+					<$list filter="[enlist<rawVal>]" variable="tagItem">
+						<span class="mn-prop-tag-chip"><$text text=<<tagItem>>/></span>
+					</$list>
+				</span>
+			<%endif%>
+			<%if [<isReadOnly>!match[yes]] %>
+				<$edit-text tiddler=<<targetTid>> field=<<field>> tag="input" type="text" class="mn-prop-input mn-prop-tags-input" placeholder="Tag1 [[Tag 2]]" aria-label=<<field>>/>
+			<%endif%>
+		<%elseif [<resolvedType>match[url]] %>
+			<%if [<trimmedVal>lowercase[]regexp[^https?://]] %>
+				<a href=<<trimmedVal>> target="_blank" rel="noopener noreferrer" class="mn-prop-url-link">
+					<span class="mn-prop-url-text"><$text text=<<trimmedVal>>/></span>
+					<svg class="mn-svg-icon mn-icon-external-link" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+				</a>
+			<%elseif [<isReadOnly>match[yes]] %>
+				<span class="mn-prop-value mn-prop-readonly"><$text text=<<rawVal>>/></span>
+			<%endif%>
+			<%if [<isReadOnly>!match[yes]] %>
+				<$edit-text tiddler=<<targetTid>> field=<<field>> type="url" tag="input" class="mn-prop-input mn-prop-url-input" placeholder="https://..." aria-label=<<field>>/>
+			<%endif%>
+		<%elseif [<resolvedType>match[number]] %>
+			<%if [<isReadOnly>match[yes]] %>
+				<span class="mn-prop-value mn-prop-readonly mn-prop-number-value"><$text text=<<rawVal>>/></span>
+			<%else%>
+				<$edit-text tiddler=<<targetTid>> field=<<field>> type="number" tag="input" class="mn-prop-input mn-prop-number" aria-label=<<field>>/>
+			<%endif%>
+		<%else%>
+			<%if [<isReadOnly>match[yes]] %>
+				<span class="mn-prop-value mn-prop-readonly"><$text text=<<rawVal>>/></span>
+			<%else%>
+				<$edit-text tiddler=<<targetTid>> field=<<field>> tag="input" type="text" class="mn-prop-input" placeholder="Field value..." aria-label=<<field>>/>
+			<%endif%>
+		<%endif%>
+	</div>
+</$let>
+\end
+
+\widget $ss.prop-input(tiddler:"", field:"", type:"", values:"")
+<$transclude $variable="ss-prop-input" tiddler=<<tiddler>> field=<<field>> type=<<type>> values=<<values>>/>
+\end $ss.prop-input

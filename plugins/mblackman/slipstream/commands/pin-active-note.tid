@@ -3,7 +3,8 @@ tags: $:/tags/Slipstream/Command
 caption: Pin / Unpin Active Note
 description: Add or remove the active note from Pinned Shortcuts in the left navigation rail
 category: Note
-condition: [!is[blank]!has[draft.of]]
+shortcut: Alt+Shift+P
+condition: [!is[blank]!has[draft.of]then{$:/status/IsReadOnly}!match[yes]then[yes]]
 icon: $:/core/images/star-filled
 type: text/vnd.tiddlywiki
 

@@ -23,13 +23,26 @@ In Slipstream:
 
 Any headings you write in your document are automatically extracted into a clickable, hierarchical table of contents:
 
-* Look at the **Right Context Inspector** on desktop (or tap `•••` on mobile).
-* Switch to the **Outline** tab.
-* Headings (`!`, `!!`, `!!!`) are rendered dynamically as links. Clicking any heading jumps directly to that section.
+* Open the ''Right Context Inspector'' on desktop (click ''Context'' in the top bar or press <kbd>⌘⇧\</kbd> / <kbd>Ctrl+Shift+\</kbd>) or tap ''Context'' in the mobile bottom bar.
+* Switch to the ''Outline'' tab.
+* Headings (`!`, `!!`, `!!!` and Markdown `#` headings) are rendered dynamically as links with live scrollspy highlighting. Clicking any heading jumps directly to that section.
+* ''Optional Floating TOC Minimap'': Enable `$:/config/slipstream/floating-toc` (`auto` or `always`) in [[Settings|$:/plugins/mblackman/slipstream/settings]] to display a subtle right-edge minimap on wide desktop screens (`>= 1280px`) whenever the Right Inspector is collapsed or on another tab and the active note has at least 3 headings.
 
 ---
 
-! 3. Native Design Tokens & Palette Independence
+! 3. Reading Typography Presets, Word Stats & Focus Mode
+
+Slipstream includes opt-in reading controls and subtle writing feedback built with pure TiddlyWiki v5.4.0+ primitives:
+
+* ''Reading Font & Scale'': Choose `sans`, `serif`, or `mono` globally via `$:/config/slipstream/reading-font` (or run ''Cycle Reading Font'' from the Command Palette) and adjust body size with `$:/config/slipstream/reading-scale` (`compact`, `default`, `comfortable`, `large`). Override the font on any individual note by setting `font-style: serif`, `sans`, or `mono`.
+* ''Scroll Progress Hairline'': Enable `$:/config/slipstream/reading-progress` (`on`) for a pure-CSS `2px` reading progress bar along the top chrome (automatically disabled under `prefers-reduced-motion: reduce` and print).
+* ''Live Word Count & Reading Time'': Shown in the Right Inspector focus card (`X words · Y min read · Modified ...`) and as a quiet floating pill while editing drafts on desktop. Disable anytime via `$:/config/slipstream/show-reading-stats: no`.
+* ''Zen / Focus Mode (<kbd>Alt+Shift+F</kbd>)'': Hides surrounding rails while keeping <kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd> Quick Switcher floating centered on demand, sticky draft Title/Save controls visible, a dimmed-at-rest editor toolbar, and a comfortable bottom overscroll buffer for long drafts.
+* ''One-Click Code Block Copy'': Hovering or focusing any fenced code block (`<pre>`) in Slipstream lazily adds a Copy button with clipboard confirmation and zero static-export pollution.
+
+---
+
+! 4. Native Design Tokens & Palette Independence
 
 Slipstream never hardcodes palette colors in its core components. Instead, it relies on TiddlyWiki v5.4.0+ native palette variables:
 
@@ -44,7 +57,7 @@ When you switch between light, dark, Solarized, or Nord palettes in [[$:/Control
 
 ---
 
-! 4. Typography Elements
+! 5. Typography Elements
 
 Standard wikitext formatting works seamlessly in Slipstream:
 

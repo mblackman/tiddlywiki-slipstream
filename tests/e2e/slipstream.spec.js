@@ -168,7 +168,7 @@ test.describe("Slipstream Desktop 1440px Workspace", () => {
 
 		// 4. Zen Mode (`Alt+Shift+F` -> `.mn-zen-mode` + `.mn-zen-exit-pill` at z-index 430 -> `Escape` exits)
 		await page.evaluate(() => {
-			window.$tw.wiki.addTiddler({ title: "$:/state/slipstream/zen-mode", text: "yes" });
+			window.$tw.wiki.addTiddler({ title: "$:/temp/slipstream/zen-mode", text: "yes" });
 		});
 		await waitForTwoFrames(page);
 		await expect(page.locator(".mn-app-shell")).toHaveClass(/mn-zen-mode/);
@@ -200,7 +200,7 @@ test.describe("Slipstream Desktop 1440px Workspace", () => {
 		await expect(modal).toBeHidden();
 	});
 
-	test("Wave 5 desktop: Split View (< 1200px collapse), Desktop Tab Bar (auto), and Hover Link Preview", async ({ page }) => {
+	test("Wave 5 desktop: Split View (1024px Side-Peek & < 1024px collapse), Desktop Tab Bar (auto), and Hover Link Preview", async ({ page }) => {
 		await openTiddler(page, "Welcome to Slipstream");
 		await openTiddler(page, "Knowledge Base");
 
@@ -214,13 +214,20 @@ test.describe("Slipstream Desktop 1440px Workspace", () => {
 		const tabbarBox = await tabbar.boundingBox();
 		expect(tabbarBox.y).toBeGreaterThanOrEqual(topbarBox.y + topbarBox.height - 2);
 
-		// 2. Hover Link Preview Popover renders at z-index 465 with Split View button
-		await page.evaluate(() => {
-			window.$tw.wiki.addTiddler({ title: "$:/temp/volatile/slipstream/hover-preview", text: "Writing & Typography" });
-		});
-		await waitForTwoFrames(page);
+		// 2. Real pointer Hover Link Preview on actual a.tc-tiddlylink-resolves inside reading body (R-7)
+		await openTiddler(page, "Welcome to Slipstream");
+		const readingLink = page
+			.locator('.tc-tiddler-frame[data-tiddler-title="Welcome to Slipstream"] .tc-tiddler-body a.tc-tiddlylink-resolves', {
+				hasText: "Writing & Typography",
+			})
+			.first();
+		await expect(readingLink).toBeVisible();
+		await readingLink.hover();
+
 		const popover = page.locator(".mn-link-preview-popover");
-		await expect(popover).toBeVisible();
+		await expect(popover).toBeVisible({ timeout: 3_000 });
+		await expect(popover).toHaveAttribute("data-preview-tiddler", "Writing & Typography");
+		await expect(popover).toContainText("Writing");
 		const previewZ = await popover.evaluate((el) => parseInt(window.getComputedStyle(el).zIndex, 10));
 		expect(previewZ).toBe(465);
 
@@ -230,8 +237,14 @@ test.describe("Slipstream Desktop 1440px Workspace", () => {
 		await expect(page.locator(".mn-app-shell")).toHaveClass(/mn-split-active/);
 		await expect(page.locator(".mn-split-pane")).toBeVisible();
 
-		// 3. Split View collapses cleanly below 1200px viewport width
+		// 3. Split View becomes Side-Peek Drawer at 1100px (1024px-1199px) and collapses cleanly below 1024px (R-5)
 		await page.setViewportSize({ width: 1100, height: 900 });
+		await waitForTwoFrames(page);
+		await expect(page.locator(".mn-split-pane")).toBeVisible();
+		const peekPosition = await page.locator(".mn-split-pane").evaluate((el) => window.getComputedStyle(el).position);
+		expect(peekPosition).toBe("fixed");
+
+		await page.setViewportSize({ width: 1000, height: 900 });
 		await waitForTwoFrames(page);
 		await expect(page.locator(".mn-split-pane")).toBeHidden();
 
@@ -241,9 +254,35 @@ test.describe("Slipstream Desktop 1440px Workspace", () => {
 		await page.evaluate(() => {
 			window.$tw.wiki.deleteTiddler("$:/state/slipstream/split-open");
 			window.$tw.wiki.deleteTiddler("$:/state/slipstream/split-tiddler");
-			window.$tw.wiki.deleteTiddler("$:/state/slipstream/split-picker");
+			window.$tw.wiki.deleteTiddler("$:/temp/slipstream/split-picker");
+			window.$tw.wiki.deleteTiddler("$:/temp/slipstream/active-pane");
 			window.$tw.wiki.deleteTiddler("$:/temp/volatile/slipstream/hover-preview");
 		});
+		await waitForTwoFrames(page);
+
+		// 4. Hovering a link inside .tc-tiddler-edit-frame MUST NOT open .mn-link-preview-popover (R-7)
+		await page.locator('.mn-pinned-tiddler-bar button[aria-label="Edit this tiddler"]').first().click();
+		await page.locator(".tc-tiddler-edit-frame").first().waitFor({ state: "visible", timeout: 5_000 });
+		await waitForTwoFrames(page);
+
+		await page.evaluate(() => {
+			const editFrame = document.querySelector(".tc-tiddler-edit-frame");
+			if (!editFrame) return;
+			const probeLink = document.createElement("a");
+			probeLink.className = "tc-tiddlylink tc-tiddlylink-resolves test-edit-frame-hover-link";
+			probeLink.href = "#Knowledge%20Base";
+			probeLink.textContent = "Knowledge Base";
+			editFrame.appendChild(probeLink);
+		});
+		const editLink = page.locator(".tc-tiddler-edit-frame a.test-edit-frame-hover-link");
+		await expect(editLink).toBeVisible();
+		await editLink.hover();
+		await page.waitForTimeout(550);
+		await expect(page.locator(".mn-link-preview-popover")).toHaveCount(0);
+
+		// Cancel draft cleanly via native EditTemplate cancel button
+		await page.locator('.tc-tiddler-edit-frame button[aria-label="Discard changes to this tiddler"]').first().click();
+		await waitForTwoFrames(page);
 	});
 
 	test("Split View UX overhaul: Note Picker, flush header alignment, zero overflow at 1200px, and title editing", async ({ page }) => {
@@ -279,12 +318,14 @@ test.describe("Slipstream Desktop 1440px Workspace", () => {
 		const overflow1200 = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 		expect(overflow1200).toBeLessThanOrEqual(1);
 
-		// Restore 1440px and verify Edit mode exposes draft.title input
+		// Restore 1440px and verify Edit mode exposes native EditTemplate title input (no duplicate .mn-split-title-input)
 		await page.setViewportSize({ width: 1440, height: 900 });
 		await waitForTwoFrames(page);
 		await page.locator('.mn-split-pane button[aria-label="Edit note in split pane"]').click();
 		await waitForTwoFrames(page);
-		await expect(page.locator(".mn-split-title-input")).toBeVisible();
+		await expect(page.locator(".mn-split-title-input")).toHaveCount(0);
+		await expect(page.locator(".mn-split-pane .mn-split-draft-badge")).toBeVisible();
+		await expect(page.locator(".mn-split-pane input.tc-titlebar")).toBeVisible();
 
 		// Cancel draft and close split pane -> Right Inspector restores
 		await page.locator('.mn-split-pane button[aria-label="Discard changes"]').click();
@@ -654,7 +695,9 @@ test.describe("Slipstream Mobile 390px Workspace", () => {
 			const bodyRes = mod.updateViewportMetrics(shell, winSim, document, window.$tw.wiki);
 			return { titleRes, bodyRes };
 		});
-		expect(vvMetrics.titleRes.kbOpen).toBe(false);
+		// Wave 3 contract: virtual keyboard open on Title/Tags hides .mn-mobile-bottombar (kbOpen: true)
+		// without mounting MobileEditorBar (kbEditing: false); focusing body editor activates both
+		expect(vvMetrics.titleRes.kbOpen).toBe(true);
 		expect(vvMetrics.titleRes.kbEditing).toBe(false);
 		expect(vvMetrics.bodyRes.kbOpen).toBe(true);
 		expect(vvMetrics.bodyRes.kbEditing).toBe(true);
@@ -720,7 +763,7 @@ test.describe("Slipstream Mobile 390px Workspace", () => {
 		});
 
 		// Dismiss popup
-		await page.locator(".mn-topbar").click({ position: { x: 180, y: 20 } });
+		await lastTagPill.click();
 		await waitForTwoFrames(page);
 
 		// 2. Search sheet input spans full bar width (>= 80% of .mn-mobile-search-input-bar)
@@ -767,7 +810,7 @@ test.describe("Slipstream Mobile 390px Workspace", () => {
 		await assertMobileLayoutInvariants(page, expect, {
 			hitTestSelectors: [".tc-type-selector-dropdown-wrapper .tc-block-dropdown:not([hidden])"],
 		});
-		await page.locator(".mn-topbar").click({ position: { x: 180, y: 20 } });
+		await page.locator(".tc-type-selector button.tc-btn-dropdown").first().click();
 		await waitForTwoFrames(page);
 
 		const fieldDropBtn = page.locator(".tc-edit-field-add button.tc-btn-dropdown").first();
@@ -841,6 +884,7 @@ test.describe("Cross-Viewport Audits (Zero-Bleed, Glyphs, Reduced Motion)", () =
 			return {
 				mnElements,
 				storyRiverDisplay,
+				htmlMnTopbarHeight: htmlStyle.getPropertyValue("--mn-topbar-height").trim(),
 				htmlMnAccent: htmlStyle.getPropertyValue("--mn-accent").trim(),
 				htmlColorScheme: htmlStyle.colorScheme,
 				hasCoreContainer: Boolean(document.querySelector(".tc-page-container")),
@@ -850,7 +894,10 @@ test.describe("Cross-Viewport Audits (Zero-Bleed, Glyphs, Reduced Motion)", () =
 		expect(standardState.mnElements).toBe(0);
 		expect(standardState.hasCoreContainer).toBe(true);
 		expect(standardState.storyRiverDisplay).not.toBe("flex");
-		expect(standardState.htmlMnAccent).toBe("");
+		// Shell-only tokens (scoped to html:has(.mn-app-shell)) disengage cleanly, while R-4 zero-specificity
+		// fallback custom properties remain available on :where(:root, .tc-page-container) for $ss.* widget portability
+		expect(standardState.htmlMnTopbarHeight).toBe("");
+		expect(standardState.htmlMnAccent).not.toBe("");
 		expect(standardState.htmlColorScheme).not.toBe("light dark");
 
 		// Switch back to Slipstream via Ctrl+Shift+L

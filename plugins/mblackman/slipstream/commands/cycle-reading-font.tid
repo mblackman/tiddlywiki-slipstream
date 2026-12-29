@@ -1,0 +1,13 @@
+title: $:/plugins/mblackman/slipstream/commands/cycle-reading-font
+tags: $:/tags/Slipstream/Command
+caption: Cycle Reading Font (Sans / Serif / Mono)
+description: Cycle the global reading typography preset between Sans, Serif, and Mono
+category: Appearance
+icon: $:/core/images/palette
+type: text/vnd.tiddlywiki
+
+\whitespace trim
+<$action-setfield
+	$tiddler="$:/config/slipstream/reading-font"
+	text={{{ [{$:/config/slipstream/reading-font}trim[]lowercase[]match[sans]then[serif]] ~[{$:/config/slipstream/reading-font}trim[]lowercase[]match[serif]then[mono]] ~[{$:/config/slipstream/reading-font}trim[]lowercase[]match[mono]then[sans]] ~[[serif]] }}}
+/>

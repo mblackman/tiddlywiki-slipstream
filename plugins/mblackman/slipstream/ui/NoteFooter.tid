@@ -1,0 +1,70 @@
+title: $:/plugins/mblackman/slipstream/ui/NoteFooter
+tags: $:/tags/ViewTemplate
+list-after: $:/core/ui/ViewTemplate/body
+type: text/vnd.tiddlywiki
+
+\whitespace trim
+
+\function .footer-mode() [{$:/config/slipstream/backlinks-footer}trim[]lowercase[]regexp[^(off|auto|collapsed|expanded)$]] ~[[off]]
+\function .footer-show-backlinks()
+[.footer-mode[]match[collapsed]then[yes]]
+~[.footer-mode[]match[expanded]then[yes]]
+~[.footer-mode[]match[auto]then{$:/state/slipstream/right-panel}match[no]then[yes]]
+~[[no]]
+\end
+\function .footer-cond-pass(item, tid) [<item>has[condition]then<item>] :map[<tid>subfilter{!!condition}limit[1]] +[!is[blank]]
+\function .footer-plugin-visible(item, tid) [<item>!has[condition]then[yes]] ~[.footer-cond-pass<item>,<tid>]
+\function .visible-footer-plugins(tid) [all[shadows+tiddlers]tag[$:/tags/Slipstream/NoteFooter]!has[draft.of]] :filter[.footer-plugin-visible<currentTiddler>,<tid>]
+
+\import [subfilter{$:/core/config/GlobalImportFilter}]
+
+<%if [{$:/layout}match[$:/plugins/mblackman/slipstream/ui/Layout]then<currentTiddler>!is[blank]!has[draft.of]] %>
+	<$let
+		blCount={{{ [<currentTiddler>backlinks[]!is[system]count[]] }}}
+		trCount={{{ [<currentTiddler>backtranscludes[]!is[system]count[]] }}}
+		totalConn={{{ [<blCount>add<trCount>] }}}
+		showConn={{{ [.footer-show-backlinks[]match[yes]then<totalConn>compare:number:gt[0]then[yes]else[no]] }}}
+		hasPlugins={{{ [.visible-footer-plugins<currentTiddler>limit[1]then[yes]else[no]] }}}
+	>
+		<%if [<showConn>match[yes]] :or[<hasPlugins>match[yes]] %>
+			<footer class="mn-note-footer" aria-label="Note footer">
+				<%if [<showConn>match[yes]] %>
+					<$ss.collapse
+						title={{{ [<trCount>compare:number:gt[0]then[Backlinks & Transclusions]else[Backlinks]] }}}
+						badge=<<totalConn>>
+						open={{{ [.footer-mode[]match[expanded]then[yes]else[no]] }}}
+						class="mn-note-footer-connections"
+					>
+						<%if [<blCount>compare:number:gt[0]] %>
+							<div class="mn-note-footer-group">
+								<%if [<trCount>compare:number:gt[0]] %>
+									<h4 class="mn-nav-heading">Linked From (<$text text=<<blCount>>/>)</h4>
+								<%endif%>
+								<$list filter="[<currentTiddler>backlinks[]!is[system]sort[title]]" variable="blTid">
+									<$transclude $variable="ss-backlink-card" sourceTid=<<blTid>> targetTid=<<currentTiddler>>/>
+								</$list>
+							</div>
+						<%endif%>
+						<%if [<trCount>compare:number:gt[0]] %>
+							<div class="mn-note-footer-group mn-transcluded-in-section">
+								<h4 class="mn-nav-heading">Transcluded In (<$text text=<<trCount>>/>)</h4>
+								<$list filter="[<currentTiddler>backtranscludes[]!is[system]sort[title]]" variable="trTid">
+									<$transclude $variable="ss-backlink-card" sourceTid=<<trTid>> targetTid=<<currentTiddler>>/>
+								</$list>
+							</div>
+						<%endif%>
+					</$ss.collapse>
+				<%endif%>
+				<%if [<hasPlugins>match[yes]] %>
+					<div class="mn-note-footer-plugins">
+						<$list filter="[.visible-footer-plugins<currentTiddler>]" variable="footerItem">
+							<div class="mn-note-footer-plugin-item">
+								<$transclude $tiddler=<<footerItem>> mode="block"/>
+							</div>
+						</$list>
+					</div>
+				<%endif%>
+			</footer>
+		<%endif%>
+	</$let>
+<%endif%>

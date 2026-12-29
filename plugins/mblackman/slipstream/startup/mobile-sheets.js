@@ -4,18 +4,29 @@ type: application/javascript
 module-type: startup
 
 Pointer and touch swipe-down-to-dismiss for Slipstream mobile bottom sheets.
-Translates .mn-bottom-sheet smoothly during drag and closes via $tw.wiki state tiddler.
+Translates .mn-bottom-sheet smoothly during drag and closes via $tw.wiki temp tiddler.
 
 \*/
 (function(){
 
 "use strict";
 
+var runtime;
+try {
+	runtime = require("$:/plugins/mblackman/slipstream/lib/runtime.js");
+} catch(e) {
+	runtime = require("../lib/runtime.js");
+}
+
 exports.name = "slipstream-mobile-sheets";
 exports.after = ["story", "slipstream-sync-history"];
 exports.synchronous = true;
 
-var SLIPSTREAM_LAYOUT = "$:/plugins/mblackman/slipstream/ui/Layout";
+var SLIPSTREAM_LAYOUT = runtime.SLIPSTREAM_LAYOUT;
+var KEYS = runtime.KEYS;
+var isSlipstreamLayout = runtime.isSlipstreamLayout;
+var prefersReducedMotion = runtime.prefersReducedMotion;
+
 var DISMISS_DISTANCE_PX = 96;
 var MIN_VELOCITY_DISTANCE_PX = 36;
 var DISMISS_VELOCITY_PX_MS = 0.45;
@@ -23,36 +34,21 @@ var DRAG_INTENT_PX = 6;
 var DISMISS_ANIMATION_MS = 180;
 
 var SHEET_ID_TO_STATE = {
-	"mn-mobile-context-sheet": "$:/state/slipstream/mobile-context-sheet",
-	"mn-mobile-action-sheet": "$:/state/slipstream/mobile-action-sheet",
-	"mn-mobile-search-sheet": "$:/state/slipstream/mobile-search"
+	"mn-mobile-context-sheet": KEYS.MOBILE_CONTEXT_SHEET,
+	"mn-mobile-action-sheet": KEYS.MOBILE_ACTION_SHEET,
+	"mn-mobile-search-sheet": KEYS.MOBILE_SEARCH
 };
+
+var STATE_TO_TRIGGER_SELECTOR = {};
+STATE_TO_TRIGGER_SELECTOR[KEYS.MOBILE_CONTEXT_SHEET] = ".mn-mobile-context-trigger";
+STATE_TO_TRIGGER_SELECTOR[KEYS.MOBILE_ACTION_SHEET] = ".mn-mobile-action-trigger";
+STATE_TO_TRIGGER_SELECTOR[KEYS.MOBILE_SEARCH] = ".mn-mobile-search-trigger";
 
 var INTERACTIVE_SELECTOR = "button, a, input, textarea, select, label, [role='button']";
 
 var activeDrag = null;
 var dismissTimer = null;
 var cleanupListeners = null;
-
-function isSlipstreamLayout(wiki) {
-	var w = wiki || (typeof $tw !== "undefined" ? $tw.wiki : null);
-	if(!w || typeof w.getTiddlerText !== "function") {
-		return false;
-	}
-	return (w.getTiddlerText("$:/layout") || "").trim() === SLIPSTREAM_LAYOUT;
-}
-
-function prefersReducedMotion(win) {
-	var w = win || (typeof window !== "undefined" ? window : null);
-	if(!w || typeof w.matchMedia !== "function") {
-		return false;
-	}
-	try {
-		return !!w.matchMedia("(prefers-reduced-motion: reduce)").matches;
-	} catch(e) {
-		return false;
-	}
-}
 
 function resolveSheetStateTitle(sheet) {
 	if(!sheet || typeof sheet.getAttribute !== "function") {
@@ -97,29 +93,68 @@ function canStartSheetDrag(target, sheet) {
 	return false;
 }
 
-function closeSheetState(sheet, wiki) {
+function writeTempState(wiki, title, text) {
+	if(typeof wiki.setText === "function") {
+		wiki.setText(title, "text", undefined, text, { suppressTimestamp: true });
+	} else if(typeof wiki.addTiddler === "function") {
+		wiki.addTiddler({ title: title, text: text });
+	}
+}
+
+function restoreFocusForSheet(stateTitle, doc) {
+	var d = doc || (typeof document !== "undefined" ? document : null);
+	if(!d) {
+		return false;
+	}
+	var triggerSelector = STATE_TO_TRIGGER_SELECTOR[stateTitle] || "";
+	if(!triggerSelector) {
+		return false;
+	}
+	var trigger = typeof d.querySelector === "function" ? d.querySelector(triggerSelector) : null;
+	if(!trigger || typeof trigger.focus !== "function") {
+		return false;
+	}
+	// Ensure parent bottombar/topbar is no longer inert before returning focus synchronously
+	if(typeof trigger.closest === "function") {
+		var inertAncestor = trigger.closest("[inert]");
+		if(inertAncestor) {
+			if("inert" in inertAncestor) {
+				inertAncestor.inert = false;
+			}
+			if(typeof inertAncestor.removeAttribute === "function") {
+				inertAncestor.removeAttribute("inert");
+			}
+		}
+	}
+	try {
+		trigger.focus({ preventScroll: true });
+		return true;
+	} catch(e) {
+		try {
+			trigger.focus();
+			return true;
+		} catch(e2) {
+			return false;
+		}
+	}
+}
+
+function closeSheetState(sheet, wiki, doc) {
 	var w = wiki || (typeof $tw !== "undefined" ? $tw.wiki : null);
-	if(!w || typeof w.addTiddler !== "function") {
+	if(!w || (typeof w.addTiddler !== "function" && typeof w.setText !== "function")) {
 		return false;
 	}
 	var stateTitle = resolveSheetStateTitle(sheet);
 	if(!stateTitle) {
 		return false;
 	}
-	w.addTiddler({
-		title: stateTitle,
-		text: "closed"
-	});
-	if(stateTitle === "$:/state/slipstream/mobile-search") {
-		w.addTiddler({
-			title: "$:/state/slipstream/search-open",
-			text: "no"
-		});
-		w.addTiddler({
-			title: "$:/state/slipstream/search-selected",
-			text: ""
-		});
+	writeTempState(w, stateTitle, "closed");
+	if(stateTitle === KEYS.MOBILE_SEARCH) {
+		writeTempState(w, KEYS.SEARCH_OPEN, "no");
+		writeTempState(w, KEYS.SEARCH_SELECTED, "");
 	}
+	var targetDoc = doc || (sheet && sheet.ownerDocument) || (typeof document !== "undefined" ? document : null);
+	restoreFocusForSheet(stateTitle, targetDoc);
 	return true;
 }
 
@@ -134,15 +169,11 @@ function resetSheetStyles(sheet) {
 	}
 }
 
-function cancelActiveDrag() {
+function clearDismissTimer() {
 	if(dismissTimer) {
 		clearTimeout(dismissTimer);
 		dismissTimer = null;
 	}
-	if(activeDrag && activeDrag.sheet) {
-		resetSheetStyles(activeDrag.sheet);
-	}
-	activeDrag = null;
 }
 
 function attach(docOverride, winOverride, wikiOverride) {
@@ -151,14 +182,58 @@ function attach(docOverride, winOverride, wikiOverride) {
 	if(!doc || !win) {
 		return function() {};
 	}
-	if(cleanupListeners) {
+	if(cleanupListeners && !docOverride && !winOverride && !wikiOverride) {
 		return cleanupListeners;
 	}
 
 	var usePointer = typeof win.PointerEvent === "function";
+	var dragListenersAttached = false;
 
 	function getWiki() {
 		return wikiOverride || (typeof $tw !== "undefined" ? $tw.wiki : null);
+	}
+
+	function attachDragMoveListeners() {
+		if(dragListenersAttached) {
+			return;
+		}
+		dragListenersAttached = true;
+		if(usePointer) {
+			doc.addEventListener("pointermove", handlePointerMove, { passive: false });
+			doc.addEventListener("pointerup", handlePointerUp, { passive: true });
+			doc.addEventListener("pointercancel", cancelActiveDrag, { passive: true });
+		} else {
+			doc.addEventListener("touchmove", handleTouchMove, { passive: false });
+			doc.addEventListener("touchend", handleTouchEnd, { passive: true });
+			doc.addEventListener("touchcancel", cancelActiveDrag, { passive: true });
+		}
+		win.addEventListener("blur", cancelActiveDrag, { passive: true });
+	}
+
+	function detachDragMoveListeners() {
+		if(!dragListenersAttached) {
+			return;
+		}
+		dragListenersAttached = false;
+		if(usePointer) {
+			doc.removeEventListener("pointermove", handlePointerMove);
+			doc.removeEventListener("pointerup", handlePointerUp);
+			doc.removeEventListener("pointercancel", cancelActiveDrag);
+		} else {
+			doc.removeEventListener("touchmove", handleTouchMove);
+			doc.removeEventListener("touchend", handleTouchEnd);
+			doc.removeEventListener("touchcancel", cancelActiveDrag);
+		}
+		win.removeEventListener("blur", cancelActiveDrag);
+	}
+
+	function cancelActiveDrag() {
+		clearDismissTimer();
+		detachDragMoveListeners();
+		if(activeDrag && activeDrag.sheet) {
+			resetSheetStyles(activeDrag.sheet);
+		}
+		activeDrag = null;
 	}
 
 	function onStart(clientX, clientY, target, pointerId) {
@@ -183,6 +258,7 @@ function attach(docOverride, winOverride, wikiOverride) {
 			startTime: Date.now(),
 			dragging: false
 		};
+		attachDragMoveListeners();
 	}
 
 	function onMove(clientX, clientY, pointerId, event) {
@@ -215,17 +291,13 @@ function attach(docOverride, winOverride, wikiOverride) {
 		}
 
 		var offsetY = Math.max(0, Math.round(dy));
-		if(prefersReducedMotion(win)) {
-			activeDrag.sheet.style.transition = "none";
-			activeDrag.sheet.style.transform = "translateY(" + offsetY + "px)";
-		} else {
-			activeDrag.sheet.style.transition = "none";
-			activeDrag.sheet.style.transform = "translateY(" + offsetY + "px)";
-		}
+		activeDrag.sheet.style.transition = "none";
+		activeDrag.sheet.style.transform = "translateY(" + offsetY + "px)";
 	}
 
 	function onEnd(clientY, pointerId) {
 		if(!activeDrag) {
+			detachDragMoveListeners();
 			return;
 		}
 		if(pointerId !== null && activeDrag.pointerId !== pointerId) {
@@ -233,6 +305,7 @@ function attach(docOverride, winOverride, wikiOverride) {
 		}
 		var drag = activeDrag;
 		activeDrag = null;
+		detachDragMoveListeners();
 
 		if(!drag.dragging) {
 			resetSheetStyles(drag.sheet);
@@ -248,14 +321,14 @@ function attach(docOverride, winOverride, wikiOverride) {
 		if(shouldDismissSheet(dy, dt)) {
 			if(reduced) {
 				resetSheetStyles(drag.sheet);
-				closeSheetState(drag.sheet, wiki);
+				closeSheetState(drag.sheet, wiki, doc);
 			} else {
 				drag.sheet.style.transition = "transform " + DISMISS_ANIMATION_MS + "ms cubic-bezier(0.32, 0.72, 0, 1)";
 				drag.sheet.style.transform = "translateY(100%)";
 				dismissTimer = setTimeout(function() {
 					dismissTimer = null;
 					resetSheetStyles(drag.sheet);
-					closeSheetState(drag.sheet, wiki);
+					closeSheetState(drag.sheet, wiki, doc);
 				}, DISMISS_ANIMATION_MS);
 			}
 		} else {
@@ -312,43 +385,37 @@ function attach(docOverride, winOverride, wikiOverride) {
 		onEnd(touch ? touch.clientY : null, null);
 	}
 
+	// Only register passive start listener at rest; non-passive move listener attaches dynamically during active sheet drags
 	if(usePointer) {
 		doc.addEventListener("pointerdown", handlePointerDown, { passive: true });
-		doc.addEventListener("pointermove", handlePointerMove, { passive: false });
-		doc.addEventListener("pointerup", handlePointerUp, { passive: true });
-		doc.addEventListener("pointercancel", cancelActiveDrag, { passive: true });
 	} else {
 		doc.addEventListener("touchstart", handleTouchStart, { passive: true });
-		doc.addEventListener("touchmove", handleTouchMove, { passive: false });
-		doc.addEventListener("touchend", handleTouchEnd, { passive: true });
-		doc.addEventListener("touchcancel", cancelActiveDrag, { passive: true });
 	}
-	win.addEventListener("blur", cancelActiveDrag, { passive: true });
 
-	cleanupListeners = function() {
+	var cleanup = function() {
 		cancelActiveDrag();
 		if(usePointer) {
 			doc.removeEventListener("pointerdown", handlePointerDown);
-			doc.removeEventListener("pointermove", handlePointerMove);
-			doc.removeEventListener("pointerup", handlePointerUp);
-			doc.removeEventListener("pointercancel", cancelActiveDrag);
 		} else {
 			doc.removeEventListener("touchstart", handleTouchStart);
-			doc.removeEventListener("touchmove", handleTouchMove);
-			doc.removeEventListener("touchend", handleTouchEnd);
-			doc.removeEventListener("touchcancel", cancelActiveDrag);
 		}
-		win.removeEventListener("blur", cancelActiveDrag);
-		cleanupListeners = null;
+		if(cleanupListeners === cleanup) {
+			cleanupListeners = null;
+		}
 	};
 
-	return cleanupListeners;
+	if(!docOverride && !winOverride && !wikiOverride) {
+		cleanupListeners = cleanup;
+	}
+
+	return cleanup;
 }
 
 function detach() {
 	if(cleanupListeners) {
 		cleanupListeners();
 	}
+	clearDismissTimer();
 }
 
 exports.DISMISS_DISTANCE_PX = DISMISS_DISTANCE_PX;
@@ -367,7 +434,10 @@ exports.startup = function() {
 	if(typeof window === "undefined" || typeof document === "undefined") {
 		return;
 	}
-	attach(document, window, $tw.wiki);
+	runtime.onLayoutLifecycle({
+		attach: function() { attach(document, window, $tw.wiki); },
+		detach: function() { detach(); }
+	}, $tw.wiki);
 };
 
 })();

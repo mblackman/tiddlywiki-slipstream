@@ -1,0 +1,83 @@
+title: $:/plugins/mblackman/slipstream/ui/FloatingToc
+type: text/vnd.tiddlywiki
+
+\whitespace trim
+
+\function .ftoc-breakpoint() [{$:/config/slipstream/mobile-breakpoint}!is[blank]else[1024]]
+\function .ftoc-is-mobile() [{$:/info/browser/window/system/main/client/width}!is[blank]compare:number:lt<.ftoc-breakpoint>then[yes]else[no]]
+\function .ftoc-split-open() [{$:/state/slipstream/split-open}match[no]then[no]] ~[{$:/state/slipstream/split-open}match[yes]then[yes]] ~[{$:/state/slipstream/split-tiddler}trim[]!is[blank]then[yes]] ~[[no]]
+\function .ftoc-mode() [{$:/config/slipstream/floating-toc}trim[]lowercase[]regexp[^(off|auto|always)$]] ~[[off]]
+\function .ftoc-inspector-tab() [{$:/state/slipstream/inspector-tab}trim[]!is[blank]else[Backlinks]]
+\function .ftoc-mode-allows()
+[.ftoc-mode[]match[always]then[yes]]
+~[.ftoc-mode[]match[auto]then{$:/state/slipstream/right-panel}match[no]then[yes]]
+~[.ftoc-mode[]match[auto]then<.ftoc-inspector-tab>!match[Outline]then[yes]]
+~[[no]]
+\end
+\function .ftoc-is-wide(tid) [<tid>tag[Wide]then[yes]] ~[<tid>field:page-width[wide]then[yes]] ~[[no]]
+
+\import [subfilter{$:/core/config/GlobalImportFilter}]
+
+<%if [.ftoc-mode-allows[]match[yes]] :filter[.ftoc-is-mobile[]match[no]] :filter[.ftoc-split-open[]!match[yes]] :filter[{$:/temp/slipstream/zen-mode}!match[yes]then[yes]] %>
+	<$let activeTid=<<.ss-active-tiddler>>>
+		<%if [<activeTid>!is[blank]] :filter[.ftoc-is-wide<activeTid>!match[yes]] %>
+			<$set name="rawHeadings" filter="[.ss-outline-headings<activeTid>]">
+				<%if [enlist:raw<rawHeadings>count[]compare:number:gteq[3]] %>
+					<$set name="cleanedHeadings" filter="[enlist:raw<rawHeadings>] :map[.ss-clean-heading<currentTiddler>]">
+						<$let minLevel={{{ [enlist:raw<rawHeadings>] :map[split[ ]first[]length[]] +[minall[]] ~[[1]] }}}>
+							<nav class="mn-floating-toc mn-desktop-only" aria-label="On this page">
+								<div class="mn-floating-toc-ticks" aria-hidden="true">
+									<$list filter="[enlist:raw<rawHeadings>]" variable="headingLine" counter="headingCounter">
+										<$let
+											marker={{{ [<headingLine>split[ ]first[]] }}}
+											rawLevel={{{ [<marker>length[]] }}}
+											relDepth={{{ [<rawLevel>subtract<minLevel>add[1]max[1]min[4]] }}}
+											headingIdx={{{ [<headingCounter>subtract[1]] }}}
+										>
+											<span
+												class={{{ [[mn-floating-toc-tick]] [[mn-floating-toc-tick-depth-]addsuffix<relDepth>] +[join[ ]] }}}
+												data-depth=<<relDepth>>
+												data-heading-idx=<<headingIdx>>
+											></span>
+										</$let>
+									</$list>
+								</div>
+								<div class="mn-floating-toc-popover suite-popover">
+									<div class="mn-nav-heading mn-floating-toc-heading">On this page</div>
+									<div class="mn-floating-toc-list">
+										<$list filter="[enlist:raw<rawHeadings>]" variable="headingLine" counter="headingCounter">
+											<$let
+												marker={{{ [<headingLine>split[ ]first[]] }}}
+												rawLevel={{{ [<marker>length[]] }}}
+												relDepth={{{ [<rawLevel>subtract<minLevel>add[1]max[1]min[4]] }}}
+												headingIdx={{{ [<headingCounter>subtract[1]] }}}
+												cleanText={{{ [enlist:raw<cleanedHeadings>nth<headingCounter>] }}}
+												occurrence={{{ [enlist:raw<cleanedHeadings>first<headingCounter>match<cleanText>count[]subtract[1]] }}}
+											>
+												<$button
+													class={{{ [[mn-nav-item mn-floating-toc-item tc-btn-invisible]] [[mn-outline-depth-]addsuffix<relDepth>] +[join[ ]] }}}
+													tooltip=<<cleanText>>
+													data-heading-idx=<<headingIdx>>
+												>
+													<$action-sendmessage
+														$message="tm-slipstream-scroll-heading"
+														tiddler=<<activeTid>>
+														index=<<headingIdx>>
+														occurrence=<<occurrence>>
+														level=<<rawLevel>>
+														heading=<<cleanText>>
+													/>
+													<span class="mn-outline-text"><$text text=<<cleanText>>/></span>
+												</$button>
+											</$let>
+										</$list>
+									</div>
+								</div>
+							</nav>
+						</$let>
+					</$set>
+				<%endif%>
+			</$set>
+		<%endif%>
+	</$let>
+<%endif%>
